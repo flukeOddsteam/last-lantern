@@ -4,13 +4,17 @@ import {
   ARTWORK,
   HEARTHHOLD,
   TOWNSFOLK,
+  characterArtwork,
   walkable,
 } from "@last-lantern/shared";
+import { hairTextures } from "./hairstyles.js";
 import { lightingLayer } from "./lighting.js";
 import { recolor } from "./palette.js";
 
 const artRoot = new URL(`${import.meta.env.BASE_URL}art/`, location.href);
-const artSets = Object.values(ARTWORK).flatMap(Object.values);
+const artSets = Object.values(ARTWORK)
+  .flatMap(Object.values)
+  .flatMap((art) => [art, `${art}-b`]);
 const facings = ["down", "up", "right", "left"];
 const poses = ["idle", "walk", "sit"];
 const boards = [
@@ -36,12 +40,14 @@ export function launchHub({
   onNpc,
   onPresence,
   onReady,
+  onLoading,
   onPhase,
   settings,
 }) {
   let lighting;
   let lastLight = 0;
   let shownPhase;
+  let lastPresence = -1;
   let touch = { dx: 0, dy: 0 };
   let waved = new Map();
   const actors = new Map();
@@ -49,6 +55,12 @@ export function launchHub({
 
   class Plaza extends Phaser.Scene {
     preload() {
+      this.load.on("progress", onLoading);
+
+      this.load.image(
+        "hair-styles",
+        new URL("hearthhold/hair.png", artRoot).href,
+      );
       this.load.json("terrain", new URL("plaza-64.json", artRoot).href);
       this.load.image("tiles", new URL("plaza-64.png", artRoot).href);
       for (const set of artSets) {
@@ -84,6 +96,9 @@ export function launchHub({
     }
 
     create() {
+      this.hairStyle = hairTextures(
+        this.textures.get("hair-styles").getSourceImage(),
+      );
       const terrain = this.cache.json.get("terrain").resources;
       const tiles = this.textures.get("tiles");
       for (const [name, rect] of Object.entries(terrain))
@@ -101,6 +116,7 @@ export function launchHub({
               : `whisperwood_${sample}`;
           this.add.image(x, y, "tiles", key);
         }
+      this.flames = [];
       for (const landmark of HEARTHHOLD.landmarks) {
         const prop =
           landmark.kind === "lantern"
@@ -119,6 +135,16 @@ export function launchHub({
             )
             .setOrigin(0)
             .setDepth(landmark.y);
+          const prefix =
+            landmark.kind === "lantern" ? "lantern_3" : "campfire_0";
+          this.flames.push({
+            landmark,
+            prefix,
+            sprite: this.add
+              .image(0, 0, "tiles", `${prefix}_0_glow`)
+              .setOrigin(0)
+              .setDepth(landmark.y + 0.5),
+          });
         }
         if (!prop)
           this.add
@@ -211,6 +237,7 @@ export function launchHub({
         HEARTHHOLD.rows * ART.tile,
       );
       this.cameras.main.setZoom(ART.zoom);
+      this.terrain = terrain;
       this.lastInput = "";
       this.lastSent = 0;
       this.cameras.main.centerOn(HEARTHHOLD.spawn.x, HEARTHHOLD.spawn.y);
@@ -218,10 +245,17 @@ export function launchHub({
       onReady();
     }
 
-    variant(base, colors, manifest) {
+    variant(base, colors, manifest, direction, pose) {
       const key = `${base}:${JSON.stringify(colors)}`;
       if (paint.has(key)) return key;
-      const source = this.textures.get(base).getSourceImage();
+      const raw = this.textures.get(base).getSourceImage();
+      const source = this.hairStyle(
+        raw,
+        colors.hairstyle,
+        direction,
+        manifest.paletteSwaps.hair,
+        pose,
+      );
       const canvas = document.createElement("canvas");
       canvas.width = source.width;
       canvas.height = source.height;
@@ -260,6 +294,17 @@ export function launchHub({
         if (room.connection.isOpen) room.send("move", { dx, dy });
       }
 
+      for (const { landmark, prefix, sprite } of this.flames) {
+        const key = `${prefix}_${Math.floor(time / 130) % 6}_glow`;
+        const flame = this.terrain[key];
+        if (flame)
+          sprite
+            .setFrame(key)
+            .setPosition(
+              landmark.x - 64 + flame[5],
+              landmark.y - 111 + flame[6],
+            );
+      }
       const snapshot = room.state?.players;
       if (!snapshot) return;
       if (time - lastLight >= 32) {
@@ -275,10 +320,15 @@ export function launchHub({
           onPhase(nextPhase);
         }
       }
+      let present = 0;
       for (const [session, player] of snapshot.entries()) {
-        const set = ARTWORK[player.race][player.job];
-        const manifest = this.cache.json.get(set);
+        if (!player.online) continue;
+        present++;
+
         let actor = actors.get(session);
+        const colors = actor?.colors ?? JSON.parse(player.colors);
+        const set = characterArtwork(player.race, player.job, colors.body);
+        const manifest = this.cache.json.get(set);
         if (!actor) {
           const sprite = this.add
             .sprite(player.x, player.y, `${set}:idle_down`, 0)
@@ -292,9 +342,9 @@ export function launchHub({
               strokeThickness: 4,
             })
             .setOrigin(0.5, 1);
-          actor = { sprite, name, colors: JSON.parse(player.colors) };
+          actor = { sprite, name, colors };
           actors.set(session, actor);
-          onPresence(snapshot.size);
+
           if (session === room.sessionId)
             this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
         }
@@ -319,17 +369,22 @@ export function launchHub({
             `${set}:${player.pose}_${player.direction}`,
             actor.colors,
             manifest,
+            player.direction,
+            player.pose,
           ),
           frame,
         );
       }
       for (const [session, actor] of actors)
-        if (!snapshot.has(session)) {
+        if (!snapshot.get(session)?.online) {
           actor.sprite.destroy();
           actor.name.destroy();
           actors.delete(session);
-          onPresence(snapshot.size);
         }
+      if (present !== lastPresence) {
+        lastPresence = present;
+        onPresence(present);
+      }
     }
   }
 

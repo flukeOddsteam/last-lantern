@@ -12,12 +12,16 @@ Owner approved Phase 0. PR #1 merged into main at `9ce3d45`.
 - ✅ Tested 88 clip, direction and lighting combinations in Chromium.
 - [Phase 0 report](PHASE_0_REPORT.md) · [Concepts](docs/art/concepts/) · [Animated previews](docs/art/previews/)
 
-## Current phase · Phase 1 foundation
+## Phase 1 · Foundation implementation
 
 - Part 1 · Workspace, persistence, Colyseus and account auth implemented. Browser and HTTP integration tests exercise the account gateway.
 - Part 2 · Account UI, saved character creation with palette previews, Hearthhold district navigation, multiplayer movement, chat and emotes implemented. Chromium covers registration through two-player chat and position save.
 - Part 4 · Hearthhold district props, 15 idle townsfolk with portrait dialogue, and distinct whole-body sprites for the four Human/Dracari and Lanternguard/Emberweaver pairings. Creation previews the chosen pairing and its palette.
 - Part 3 · Shared 20-minute day/night clock, personal and plaza lights, saved settings, and verified-account moderator controls for time, announcements and disconnects implemented.
-- Phase 1 acceptance open · Validate reconnect and duplicate-session behavior. Complete body/hairstyle choices and remaining acceptance checks before Phase 2.
+- Part 5 · Added the second body option, six hairstyles, asset validation, reconnect and duplicate-login acceptance, and Compose verification. [Phase 1 report](PHASE_1_REPORT.md).
 - All slices are on stacked review branches. GitHub API access is required to open the PRs from this environment.
-- Phase 2 follows the Phase 1 gate. Stop before Phase 3.
+
+## Current phase · Phase 2 combat and first biome
+
+- Start with authoritative combat and the Hearthhold training loop.
+- Stop before Phase 3.

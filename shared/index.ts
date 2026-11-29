@@ -172,3 +172,21 @@ export const TOWNSFOLK = [
     "Keep your boots inside the palisade for now. We'll practice drills soon.",
   ],
 ] as const;
+
+export function characterArtwork(
+  race: keyof typeof ARTWORK,
+  job: keyof (typeof ARTWORK)["Human"],
+  body: string,
+) {
+  const art = ARTWORK[race][job];
+  return body === "B" ? `${art}-b` : art;
+}
+
+export const HAIRSTYLES = [
+  "Natural",
+  "High tail",
+  "Side braid",
+  "Knot bun",
+  "Long curl",
+  "Twin tufts",
+] as const;

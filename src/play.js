@@ -1,6 +1,11 @@
 import "./play.css";
 import { Client } from "@colyseus/sdk";
-import { ARTWORK, PALETTE_SLOTS } from "@last-lantern/shared";
+import {
+  HAIRSTYLES,
+  PALETTE_SLOTS,
+  characterArtwork,
+} from "@last-lantern/shared";
+import { hairTextures } from "./hairstyles.js";
 import { recolor } from "./palette.js";
 
 const $ = (id) => document.getElementById(id);
@@ -11,12 +16,13 @@ const client = new Client(api);
 const artRoot = new URL(`${import.meta.env.BASE_URL}art/`, location.href);
 let previewRequest = 0;
 const hash = new URLSearchParams(location.hash.slice(1));
-const redux = "last-lantern.refresh";
+const refreshStorageKey = "last-lantern.refresh";
 let accessToken;
 let room;
 let world;
 let ramp;
 let preview;
+let previewHair;
 let entryGeneration = 0;
 let refreshing;
 let moderator = false;
@@ -115,11 +121,11 @@ async function request(path, body, authed = true, retry = true) {
     result.status === 401 &&
     authed &&
     retry &&
-    sessionStorage.getItem(redux)
+    sessionStorage.getItem(refreshStorageKey)
   ) {
     refreshing ??= request(
       "auth/refresh",
-      { token: sessionStorage.getItem(redux) },
+      { token: sessionStorage.getItem(refreshStorageKey) },
       false,
     )
       .then(stash)
@@ -138,7 +144,7 @@ async function request(path, body, authed = true, retry = true) {
 function stash(session) {
   accessToken = session.accessToken;
   client.auth.token = accessToken;
-  sessionStorage.setItem(redux, session.refreshToken);
+  sessionStorage.setItem(refreshStorageKey, session.refreshToken);
 }
 function show(id) {
   for (const panel of ["entry", "characters", "world-panel"])
@@ -186,6 +192,7 @@ async function enter(character) {
     return;
   }
   room = connection;
+  room.reconnection.minUptime = 0;
   $("messages").replaceChildren();
   room.onMessage("chat", (message) =>
     announce(
@@ -218,6 +225,8 @@ async function enter(character) {
       $("npc-dialog").showModal();
     },
     onPhase: setPhase,
+    onLoading: (progress) =>
+      feedback(`Loading Hearthhold… ${Math.round(progress * 100)}%`),
     onPresence: (count) => {
       $("game").setAttribute("aria-label", `Hearthhold · ${count} online`);
     },
@@ -274,7 +283,7 @@ $("logout").onclick = guarded(async () => {
   } finally {
     accessToken = undefined;
     client.auth.token = undefined;
-    sessionStorage.removeItem(redux);
+    sessionStorage.removeItem(refreshStorageKey);
     show("entry");
     feedback("");
   }
@@ -357,6 +366,9 @@ const shadeLabels = {
   eyes: ["Amber", "Aqua", "Green", "Lavender"],
   outfit: ["Ember", "Rose", "Azure", "Lilac"],
 };
+HAIRSTYLES.forEach((name, index) =>
+  $("hairstyle").add(new Option(name, index)),
+);
 for (const role of PALETTE_SLOTS) {
   const label = document.createElement("label");
   label.textContent = role[0].toUpperCase() + role.slice(1);
@@ -370,21 +382,28 @@ for (const role of PALETTE_SLOTS) {
 }
 function appearance(form) {
   return {
-    body: "A",
-    hairstyle: 0,
+    body: form.body,
+    hairstyle: Number(form.hairstyle),
     ...Object.fromEntries(
       PALETTE_SLOTS.map((role) => [role, Number(form[role])]),
     ),
   };
 }
 function drawPreview() {
-  if (!ramp || !preview) return;
+  if (!ramp || !preview || !previewHair) return;
   const context = $("preview").getContext("2d", { willReadFrequently: true });
   context.clearRect(0, 0, 256, 256);
-  recolor(preview, context, appearance(fields($("create"))), ramp);
+  const styles = appearance(fields($("create")));
+  recolor(
+    previewHair(preview, styles.hairstyle, "down", ramp.hair),
+    context,
+    styles,
+    ramp,
+  );
 }
 $("create").onchange = (event) => {
-  if (["race", "job"].includes(event.target.name)) void guarded(loadPreview)();
+  if (["race", "job", "body"].includes(event.target.name))
+    void guarded(loadPreview)();
   else drawPreview();
 };
 $("create").onsubmit = guarded(async (event) => {
@@ -399,7 +418,7 @@ $("create").onsubmit = guarded(async (event) => {
 });
 
 async function start() {
-  const refreshToken = sessionStorage.getItem(redux);
+  const refreshToken = sessionStorage.getItem(refreshStorageKey);
   if (hash.get("action") === "verify" && hash.get("token")) {
     await request("auth/verify-email", { token: hash.get("token") }, false);
     history.replaceState(null, "", location.pathname);
@@ -412,17 +431,24 @@ async function start() {
       stash(await request("auth/refresh", { token: refreshToken }, false));
       await roster();
     } catch {
-      sessionStorage.removeItem(redux);
+      sessionStorage.removeItem(refreshStorageKey);
       show("entry");
     }
   }
+  const image = new Image();
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+    image.src = new URL("hearthhold/hair.png", artRoot).href;
+  });
+  previewHair = hairTextures(image);
   await loadPreview();
 }
 
 async function loadPreview() {
   const current = ++previewRequest;
-  const { race, job } = fields($("create"));
-  const folder = new URL(`${ARTWORK[race][job]}/`, artRoot);
+  const { race, job, body } = fields($("create"));
+  const folder = new URL(`${characterArtwork(race, job, body)}/`, artRoot);
   const [manifest, source] = await Promise.all([
     fetch(new URL("sprite.json", folder)).then((result) => result.json()),
     new Promise((resolve, reject) => {

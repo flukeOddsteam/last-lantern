@@ -17,6 +17,7 @@ class Player extends Schema {
   y = 0;
   direction = "down";
   pose = "idle";
+  online = true;
 }
 defineTypes(Player, {
   id: "string",
@@ -28,6 +29,7 @@ defineTypes(Player, {
   y: "float64",
   direction: "string",
   pose: "string",
+  online: "boolean",
 });
 
 class HubState extends Schema {
@@ -51,10 +53,12 @@ const current = new Map<string, Connection>();
 
 export const worldPlayers = {
   list() {
-    return [...current.values()].map(({ player }) => ({
-      name: player.name,
-      job: player.job,
-    }));
+    return [...current.values()]
+      .filter(({ player }) => player.online)
+      .map(({ player }) => ({
+        name: player.name,
+        job: player.job,
+      }));
   },
   announce(message: string) {
     for (const { client } of current.values()) client.send("notice", message);
@@ -173,12 +177,15 @@ export class Hearthhold extends Room<{ state: HubState }> {
     if (prior) prior.client.leave(4001, "Account active in another connection");
   }
 
-  async onDrop(client: Client) {
+  async onDrop(client: Client, code?: number) {
     this.inputs.delete(client.sessionId);
     const player = this.state.players.get(client.sessionId);
-    if (player && player.pose === "walk") player.pose = "idle";
+    if (player) {
+      player.online = false;
+      if (player.pose === "walk") player.pose = "idle";
+    }
     const owner = this.owners.get(client.sessionId);
-    if (owner && current.get(owner)?.client === client) {
+    if (code !== 4001 && owner && current.get(owner)?.client === client) {
       try {
         await this.allowReconnection(client, 60);
       } catch {
@@ -196,7 +203,10 @@ export class Hearthhold extends Room<{ state: HubState }> {
       connection.room !== this
     ) {
       client.leave(4001);
-    } else connection.client = client;
+    } else {
+      connection.client = client;
+      connection.player.online = true;
+    }
   }
 
   async onLeave(client: Client) {

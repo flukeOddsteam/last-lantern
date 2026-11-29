@@ -16,6 +16,7 @@ ART = ROOT / "public/art"
 SLICER = runpy.run_path(str(Path(__file__).with_name("sheet-slicer")))
 FACING = ("down", "up", "right", "left")
 VARIANTS = ("human-lanternguard", "human-emberweaver", "dracari-emberweaver")
+BODY_VARIANTS = (*VARIANTS, "dracari-lanternguard")
 PEOPLE = (
     "solenne", "brann", "ivo", "maren", "pip", "corvina", "otto", "hale",
     "seraphine", "mimi", "fern", "rook", "basil", "wren", "garrick", "notice",
@@ -116,8 +117,24 @@ def scenery():
             portrait = pose.crop((0,0,pose.width,round(pose.height*.65)))
             resize_to(portrait,170,154).save(output/f"{name}-portrait.png",optimize=True)
 
+def hairstyles():
+    images = sheet("hair-options",5,4)
+    atlas = Image.new("RGBA",(4*48,5*48))
+    for i, image in enumerate(images):
+        style, facing = divmod(i,4)
+        top, bottom = ((0.0,.55),(.52,1.0),(0.0,.32),(.51,1.0),(.57,1.0))[style]
+        segment = image.crop((0,round(image.height*top),image.width,round(image.height*bottom)))
+        segment = segment.crop(segment.getbbox())
+        pose = resize_to(segment,44,44)
+        atlas.paste(pose,(facing*48+(48-pose.width)//2,style*48))
+    path = ART / "hearthhold" / "hair.png"
+    atlas.save(path,optimize=True)
+
 
 if __name__ == "__main__":
     for name in VARIANTS:
         variant(name)
+    for name in BODY_VARIANTS:
+        variant(f"{name}-b")
     scenery()
+    hairstyles()
