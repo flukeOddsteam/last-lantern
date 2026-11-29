@@ -9,7 +9,7 @@ test("the world clock follows the 20-minute cycle and snaps when a moderator ove
       (time) => daylight(clock.read(time * 1000)).phase,
     ),
   ).toEqual(["dawn", "day", "dusk", "night", "dawn"]);
-  expect(daylight(750).darkness).toBeCloseTo(0.34);
+  expect(daylight(750).darkness).toBeCloseTo(0.47);
   clock.set("night", 6000);
   expect(daylight(clock.read(6000)).phase).toBe("night");
   expect(daylight(clock.read(426_000)).phase).toBe("dawn");

@@ -16,7 +16,7 @@ test("movement stops at a landmark or the palisade boundary", () => {
     y: plaza.y + 30,
   });
   const x = 88;
-  const y = 704;
+  const y = 1088;
   expect(walkable(x, y)).toBe(true);
   expect(positionStep(x, y, -1, 0, 0.05)).toEqual({ x, y });
 });
