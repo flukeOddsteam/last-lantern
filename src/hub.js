@@ -1,21 +1,27 @@
 import Phaser from "phaser";
-import { ART, HEARTHHOLD, walkable } from "@last-lantern/shared";
+import {
+  ART,
+  ARTWORK,
+  HEARTHHOLD,
+  TOWNSFOLK,
+  characterArtwork,
+  walkable,
+} from "@last-lantern/shared";
+import { hairTextures } from "./hairstyles.js";
 import { recolor } from "./palette.js";
 
 const artRoot = new URL(`${import.meta.env.BASE_URL}art/`, location.href);
-const spriteRoot = new URL("dracari-lanternguard/", artRoot);
+const artSets = Object.values(ARTWORK)
+  .flatMap(Object.values)
+  .flatMap((art) => [art, `${art}-b`]);
 const facings = ["down", "up", "right", "left"];
 const poses = ["idle", "walk", "sit"];
-const npcNames = {
-  lantern: "Elder Solenne",
-  forge: "Brann",
-  market: "Pip",
-  guild: "Registrar Hale",
-  tailor: "Mimi",
-  farm: "Granny Fern",
-  stable: "Wren",
-  gate: "Captain Garrick",
-};
+const boards = [
+  ["quest", 675, 680],
+  ["bounty", 727, 621],
+  ["notice", 908, 645],
+  ["board", 917, 1010],
+];
 const districtNotes = {
   lantern: "The Last Lantern is Hearthhold’s heart. Stay near its light.",
   forge: "The forge is warm. Brann is preparing his tools.",
@@ -27,7 +33,7 @@ const districtNotes = {
   gate: "Captain Garrick keeps watch over the road to Whisperwood.",
 };
 
-export function launchHub({ room, onNearby, onPresence, onReady }) {
+export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
   let touch = { dx: 0, dy: 0 };
   let waved = new Map();
   const actors = new Map();
@@ -35,22 +41,49 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
 
   class Plaza extends Phaser.Scene {
     preload() {
+      this.load.image(
+        "hair-styles",
+        new URL("hearthhold/hair.png", artRoot).href,
+      );
       this.load.json("terrain", new URL("plaza-64.json", artRoot).href);
       this.load.image("tiles", new URL("plaza-64.png", artRoot).href);
-      this.load.json("character", new URL("sprite.json", spriteRoot).href);
-      for (const pose of poses)
-        for (const direction of facings) {
-          const name = `${pose}_${direction}`;
-          this.load.spritesheet(name, new URL(`${name}.png`, spriteRoot).href, {
-            frameWidth: ART.frame,
-            frameHeight: ART.frame,
-          });
-        }
+      for (const set of artSets) {
+        const spriteRoot = new URL(`${set}/`, artRoot);
+        this.load.json(set, new URL("sprite.json", spriteRoot).href);
+        for (const pose of poses)
+          for (const direction of facings) {
+            const name = `${pose}_${direction}`;
+            this.load.spritesheet(
+              `${set}:${name}`,
+              new URL(`${name}.png`, spriteRoot).href,
+              {
+                frameWidth: ART.frame,
+                frameHeight: ART.frame,
+              },
+            );
+          }
+      }
+      const district = HEARTHHOLD.landmarks
+        .map(({ kind }) => kind)
+        .filter((kind) => !["lantern", "campfire"].includes(kind));
+      const sprites = [
+        ...district,
+        "palisade",
+        ...TOWNSFOLK.map(([id]) => id),
+        ...boards.map(([id]) => id),
+      ];
+      for (const id of sprites)
+        this.load.image(
+          `town:${id}`,
+          new URL(`hearthhold/${id}.png`, artRoot).href,
+        );
     }
 
     create() {
+      this.hairStyle = hairTextures(
+        this.textures.get("hair-styles").getSourceImage(),
+      );
       const terrain = this.cache.json.get("terrain").resources;
-      this.manifest = this.cache.json.get("character");
       const tiles = this.textures.get("tiles");
       for (const [name, rect] of Object.entries(terrain))
         tiles.add(name, 0, ...rect.slice(1, 5));
@@ -73,7 +106,7 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
             ? "lantern_3_0"
             : landmark.kind === "campfire"
               ? "campfire_0_0"
-              : "tree_0_0";
+              : undefined;
         if (terrain[prop]) {
           const frame = terrain[prop];
           this.add
@@ -86,9 +119,12 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
             .setOrigin(0)
             .setDepth(landmark.y);
         }
-        const text = [landmark.name, npcNames[landmark.kind]]
-          .filter(Boolean)
-          .join(" · ");
+        if (!prop)
+          this.add
+            .image(landmark.x, landmark.y, `town:${landmark.kind}`)
+            .setOrigin(0.5, 1)
+            .setDepth(landmark.y);
+        const text = landmark.name;
         this.add
           .text(landmark.x, landmark.y + 18, text, {
             fontFamily: "system-ui",
@@ -117,6 +153,55 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
             onNearby(districtNotes[landmark.kind] || landmark.name);
           });
       }
+      for (let index = 0; index < 32; index++) {
+        const angle = (index * Math.PI) / 16;
+        const x = Math.round(832 + 748 * Math.cos(angle));
+        const y = Math.round(704 + 618 * Math.sin(angle));
+        if (Math.abs(x - 832) < 75 && y > 1200) continue;
+        this.add.image(x, y, "town:palisade").setOrigin(0.5, 1).setDepth(y);
+      }
+      for (const [id, x, y] of boards) {
+        this.add.image(x, y, `town:${id}`).setOrigin(0.5, 1).setDepth(y);
+      }
+      for (const [id, name, x, y, line] of TOWNSFOLK) {
+        const person = this.add
+          .image(x, y, `town:${id}`)
+          .setOrigin(0.5, 1)
+          .setDepth(y)
+          .setInteractive();
+        this.tweens.add({
+          targets: person,
+          y: y - 1,
+          duration: 450,
+          yoyo: true,
+          repeat: -1,
+          delay: (x % 4) * 100,
+        });
+        const tag = this.add
+          .text(x, y + 7, name, {
+            fontFamily: "system-ui",
+            fontSize: "12px",
+            color: "#ffe0a4",
+            stroke: "#171019",
+            strokeThickness: 4,
+          })
+          .setOrigin(0.5, 0)
+          .setDepth(1900)
+          .setInteractive();
+        const interact = () => {
+          const local = room.state?.players?.get(room.sessionId);
+          if (
+            !local ||
+            Phaser.Math.Distance.Between(local.x, local.y, x, y) > 140
+          ) {
+            onNearby("Move closer to talk.");
+            return;
+          }
+          onNpc(name, line, id);
+        };
+        person.on("pointerup", interact);
+        tag.on("pointerup", interact);
+      }
       this.keys = this.input.keyboard.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT");
       this.cameras.main.setBounds(
         0,
@@ -131,10 +216,17 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
       onReady();
     }
 
-    variant(base, colors) {
+    variant(base, colors, manifest, direction, pose) {
       const key = `${base}:${JSON.stringify(colors)}`;
       if (paint.has(key)) return key;
-      const source = this.textures.get(base).getSourceImage();
+      const raw = this.textures.get(base).getSourceImage();
+      const source = this.hairStyle(
+        raw,
+        colors.hairstyle,
+        direction,
+        manifest.paletteSwaps.hair,
+        pose,
+      );
       const canvas = document.createElement("canvas");
       canvas.width = source.width;
       canvas.height = source.height;
@@ -142,7 +234,7 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
         source,
         canvas.getContext("2d", { willReadFrequently: true }),
         colors,
-        this.manifest.paletteSwaps,
+        manifest.paletteSwaps,
       );
       const texture = this.textures.addCanvas(key, canvas);
       for (let i = 0; i < source.width / ART.frame; i++)
@@ -173,9 +265,12 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
       if (!snapshot) return;
       for (const [session, player] of snapshot.entries()) {
         let actor = actors.get(session);
+        const colors = actor?.colors ?? JSON.parse(player.colors);
+        const set = characterArtwork(player.race, player.job, colors.body);
+        const manifest = this.cache.json.get(set);
         if (!actor) {
           const sprite = this.add
-            .sprite(player.x, player.y, "idle_down", 0)
+            .sprite(player.x, player.y, `${set}:idle_down`, 0)
             .setOrigin(0.5, ART.footBaseline / ART.frame);
           const name = this.add
             .text(player.x, player.y - 174, player.name, {
@@ -186,7 +281,7 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
               strokeThickness: 4,
             })
             .setOrigin(0.5, 1);
-          actor = { sprite, name, colors: JSON.parse(player.colors) };
+          actor = { sprite, name, colors };
           actors.set(session, actor);
           onPresence(snapshot.size);
           if (session === room.sessionId)
@@ -206,10 +301,16 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
         );
         sprite.setDepth(sprite.y);
         name.setDepth(2000 + sprite.y);
-        const clip = this.manifest.clips[player.pose];
+        const clip = manifest.clips[player.pose];
         const frame = Math.floor((time * clip.fps) / 1000) % clip.frames;
         sprite.setTexture(
-          this.variant(`${player.pose}_${player.direction}`, actor.colors),
+          this.variant(
+            `${set}:${player.pose}_${player.direction}`,
+            actor.colors,
+            manifest,
+            player.direction,
+            player.pose,
+          ),
           frame,
         );
       }
@@ -237,6 +338,21 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
     render: { antialias: false },
   });
   return {
+    talk() {
+      const local = room.state?.players?.get(room.sessionId);
+      if (!local) return;
+      let closest;
+      let range = 140;
+      for (const [id, name, x, y, line] of TOWNSFOLK) {
+        const distance = Phaser.Math.Distance.Between(local.x, local.y, x, y);
+        if (distance < range) {
+          range = distance;
+          closest = [name, line, id];
+        }
+      }
+      if (closest) onNpc(...closest);
+      else onNearby("Move closer to talk.");
+    },
     move(dx, dy) {
       touch = { dx, dy };
     },

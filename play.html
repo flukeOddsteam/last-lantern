@@ -41,10 +41,17 @@
           <button>Create and enter</button>
         </form>
         <div><canvas id="preview" width="256" height="256" aria-label="Character palette preview"></canvas>
-          <p>Preview uses the approved Dracari Lanternguard sheet. Additional silhouettes are pending.</p></div>
+          <p>Preview updates with your race, class, and palette.</p></div>
       </div>
     </section>
     <p id="feedback" role="status" aria-live="polite"></p>
+    <dialog id="npc-dialog">
+      <div class="dialogue"><img id="npc-portrait" alt="" width="170" height="154">
+        <div><h2 id="npc-name"></h2><p id="npc-line"></p>
+          <button type="button" data-close="npc-dialog">Continue</button>
+        </div>
+      </div>
+    </dialog>
     <section id="world-panel" hidden>
       <div id="game" aria-label="Hearthhold game view"></div>
       <div class="world-actions">
@@ -54,7 +61,7 @@
           <button data-move="0,1" aria-label="Move down">↓</button>
           <button data-move="1,0" aria-label="Move right">→</button>
         </div>
-        <button id="wave">Wave</button><button id="sit">Sit</button><button id="leave">Leave Hearthhold</button>
+        <button id="talk">Talk</button><button id="wave">Wave</button><button id="sit">Sit</button><button id="leave">Leave Hearthhold</button>
       </div>
       <ul id="messages" aria-live="polite" aria-label="Chat history"></ul>
       <form id="chat">

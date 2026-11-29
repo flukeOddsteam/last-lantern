@@ -26,3 +26,8 @@ fieldset{margin:0 0 10px;border:1px solid #665060;border-radius:5px}
 #chat input[name=text]{flex:1;min-width:100px}
 .touch{display:flex;touch-action:none}
 @media(max-width:610px){.creator{grid-template-columns:1fr}.top{padding:12px}.panel{padding:16px}}
+
+dialog{background:#211e2b;color:inherit;border:1px solid #665060;border-radius:8px;width:min(440px,94vw)}
+dialog::backdrop{background:#100d16a0}
+.dialogue{display:flex;align-items:center;gap:10px}
+.dialogue img{object-fit:contain;image-rendering:pixelated;max-width:40%;height:auto}

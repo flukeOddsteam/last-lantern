@@ -1,6 +1,11 @@
 import "./play.css";
 import { Client } from "@colyseus/sdk";
-import { PALETTE_SLOTS } from "@last-lantern/shared";
+import {
+  HAIRSTYLES,
+  PALETTE_SLOTS,
+  characterArtwork,
+} from "@last-lantern/shared";
+import { hairTextures } from "./hairstyles.js";
 import { recolor } from "./palette.js";
 
 const $ = (id) => document.getElementById(id);
@@ -8,10 +13,8 @@ const api =
   import.meta.env.VITE_API_URL ||
   `${location.protocol}//${location.hostname}:${location.port === "4180" ? "27568" : "2567"}`;
 const client = new Client(api);
-const artRoot = new URL(
-  `${import.meta.env.BASE_URL}art/dracari-lanternguard/`,
-  location.href,
-);
+const artRoot = new URL(`${import.meta.env.BASE_URL}art/`, location.href);
+let previewRequest = 0;
 const hash = new URLSearchParams(location.hash.slice(1));
 const redux = "last-lantern.refresh";
 let accessToken;
@@ -19,6 +22,7 @@ let room;
 let world;
 let ramp;
 let preview;
+let previewHair;
 let entryGeneration = 0;
 
 function feedback(message) {
@@ -123,6 +127,12 @@ async function enter(character) {
   world = launchHub({
     room,
     onNearby: feedback,
+    onNpc: (name, line, id) => {
+      $("npc-name").textContent = name;
+      $("npc-line").textContent = line;
+      $("npc-portrait").src = new URL(`hearthhold/${id}-portrait.png`, artRoot);
+      $("npc-dialog").showModal();
+    },
     onPresence: (count) => {
       $("game").setAttribute("aria-label", `Hearthhold · ${count} online`);
     },
@@ -188,6 +198,9 @@ $("leave").onclick = guarded(async () => {
   await leave();
   await roster();
 });
+document.querySelector('[data-close="npc-dialog"]').onclick = () =>
+  $("npc-dialog").close();
+$("talk").onclick = () => world?.talk();
 $("wave").onclick = () => room?.send("emote", "wave");
 $("sit").onclick = () => room?.send("emote", "sit");
 $("chat").elements.scope.onchange = () => {
@@ -213,8 +226,9 @@ const shadeLabels = {
   eyes: ["Amber", "Aqua", "Green", "Lavender"],
   outfit: ["Ember", "Rose", "Azure", "Lilac"],
 };
-for (let style = 0; style < 6; style++)
-  $("hairstyle").add(new Option(`Style ${style + 1}`, style));
+HAIRSTYLES.forEach((name, index) =>
+  $("hairstyle").add(new Option(name, index)),
+);
 for (const role of PALETTE_SLOTS) {
   const label = document.createElement("label");
   label.textContent = role[0].toUpperCase() + role.slice(1);
@@ -236,12 +250,22 @@ function appearance(form) {
   };
 }
 function drawPreview() {
-  if (!ramp || !preview) return;
+  if (!ramp || !preview || !previewHair) return;
   const context = $("preview").getContext("2d", { willReadFrequently: true });
   context.clearRect(0, 0, 256, 256);
-  recolor(preview, context, appearance(fields($("create"))), ramp);
+  const styles = appearance(fields($("create")));
+  recolor(
+    previewHair(preview, styles.hairstyle, "down", ramp.hair),
+    context,
+    styles,
+    ramp,
+  );
 }
-$("create").onchange = drawPreview;
+$("create").onchange = (event) => {
+  if (["race", "job", "body"].includes(event.target.name))
+    void guarded(loadPreview)();
+  else drawPreview();
+};
 $("create").onsubmit = guarded(async (event) => {
   const selected = fields(event.currentTarget);
   const { character } = await request("characters", {
@@ -271,15 +295,30 @@ async function start() {
       show("entry");
     }
   }
+  const image = new Image();
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+    image.src = new URL("hearthhold/hair.png", artRoot).href;
+  });
+  previewHair = hairTextures(image);
+  await loadPreview();
+}
+
+async function loadPreview() {
+  const current = ++previewRequest;
+  const { race, job, body } = fields($("create"));
+  const folder = new URL(`${characterArtwork(race, job, body)}/`, artRoot);
   const [manifest, source] = await Promise.all([
-    fetch(new URL("sprite.json", artRoot)).then((result) => result.json()),
+    fetch(new URL("sprite.json", folder)).then((result) => result.json()),
     new Promise((resolve, reject) => {
       const image = new Image();
       image.onload = () => resolve(image);
       image.onerror = reject;
-      image.src = new URL("idle_down.png", artRoot).href;
+      image.src = new URL("idle_down.png", folder).href;
     }),
   ]);
+  if (current !== previewRequest) return;
   preview = document.createElement("canvas");
   preview.width = preview.height = 256;
   preview.getContext("2d").drawImage(source, 0, 0, 256, 256, 0, 0, 256, 256);

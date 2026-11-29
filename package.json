@@ -6,7 +6,7 @@
     "dev": "node tools/dev.mjs",
     "build": "vite build",
     "art": "python3 tools/art/build-sprites",
-    "check": "python3 tools/art/check-sprites",
+    "check": "python3 tools/art/check-sprites && python3 tools/art/check-hearthhold",
     "dev:client": "vite --host 0.0.0.0",
     "dev:server": "npm run dev -w server",
     "db:setup": "npm run db:setup -w server",

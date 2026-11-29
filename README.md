@@ -49,4 +49,4 @@ The API exposes `GET /health` and account endpoints under `/api/auth`. Account a
 
 Open **Play** from the art showcase. Register or continue as a guest, choose a character and palette, then use arrow keys, WASD, or touch controls. Join from a second browser context to test presence and map, world, or whisper chat. Position is saved automatically and on room exit.
 
-The online prototype uses the approved Dracari Lanternguard for its whole-body palette previews and in-world rendering. Race, class, body and style choices are saved. Their distinct silhouettes, the full Hearthhold buildings, and NPC portrait art are tracked in `PROGRESS.md`.
+Race, class, body, hairstyle, and four palette selections are saved per character. The preview and world use the same whole-body art. Choose **Talk** near a resident for portrait dialogue. Rebuild the supplemental character, prop and portrait artwork with `python3 tools/art/build-hearthhold`.
