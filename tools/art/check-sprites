@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Validate dimensions, palette, alpha, baseline and clip coverage."""
+import json
+import runpy
+from pathlib import Path
+
+from PIL import Image, ImageOps
+
+here = Path(__file__).resolve().parent
+slicer = runpy.run_path(str(here/"sheet-slicer"))
+builder = runpy.run_path(str(here/"build-sprites"))
+root = builder["ROOT"]
+art = builder["OUTPUT"]
+data = json.loads((art/"sprite.json").read_text())
+assert [data[key] for key in ("frameWidth","frameHeight","baseline","centerX","standingHeight","tileSize","zoom")] == [256,256,232,128,170,64,1]
+palette = set(slicer["swatches"](builder["PALETTE"]))
+swaps = data["paletteSwaps"]
+assert set(swaps) == {"skin","eyes","hair","outfit"}
+assert all(tuple(bytes.fromhex(color[1:])) in palette for ramp in swaps.values() for color in ramp)
+counts = builder["COUNTS"]
+facings = ("down","up","right","left")
+pending = data.get("pendingFrames",{})
+checked = 0
+for name, expected in counts.items():
+    clip = data["clips"].get(name)
+    for direction in facings:
+        missing = pending.get(direction,{}).get(name,[])
+        assert missing == sorted(set(missing)) and all(1 <= i <= expected for i in missing)
+        if len(missing) == expected:
+            assert clip is None or direction not in clip["directions"]
+            continue
+        frames = expected-len(missing)
+        assert clip and clip["directionFrames"][direction] == frames, (name,direction,missing)
+        path = art/clip["directions"][direction]
+        with Image.open(path) as source:
+            strip = source.convert("RGBA")
+        assert strip.size == (frames*256,256), path
+        used = strip.getcolors(len(palette)+1)
+        assert used is not None and all(a in (0,255) and (not a or (r,g,b) in palette)
+                                        for _,(r,g,b,a) in used), path
+        if direction == "left":
+            with Image.open(art/clip["directions"]["right"]) as source:
+                right = source.convert("RGBA")
+            for i in range(frames):
+                box = (i*256,0,(i+1)*256,256)
+                assert strip.crop(box).tobytes() == ImageOps.mirror(right.crop(box)).tobytes()
+        for i in range(frames):
+            bounds = strip.crop((i*256,0,(i+1)*256,256)).getbbox()
+            assert bounds is not None
+            left,top,right,bottom = bounds
+            assert 0 <= left < right <= 256 and 0 <= top < bottom <= 233, (path,i,bounds)
+            if name in ("idle","walk"):
+                assert bottom == 233 and 153 <= bottom-top <= 187, (path,i,bounds)
+            checked += 1
+    if clip and "down" in clip["directions"]:
+        with Image.open(builder["PREVIEWS"]/f"{name}.gif") as image:
+            assert image.size == (256,256) and image.n_frames == clip["directionFrames"]["down"], name
+plaza = json.loads((art.parent/"plaza-64.json").read_text())
+assert all(rect[3:5] == [64,64] for key,rect in plaza["resources"].items()
+           if key.startswith(("hearthhold_","whisperwood_")))
+print(f"Verified {checked} frames, palette, baseline, mirrors, preview GIFs and 64px tiles.")
+if pending:
+    print("Pending generated frames:")
+    for direction,clips in pending.items():
+        print(f"  {direction}: "+", ".join(f"{name} {frames}" for name,frames in clips.items()))
+    raise SystemExit(1)

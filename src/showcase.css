@@ -49,3 +49,15 @@ input { accent-color: var(--gold); }
   aside { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 7px; }
   aside h2, .toggles, .playback { grid-column: span 2; }
 }
+.gallery { grid-template-columns: minmax(0, 706px) 255px; }
+.playback { margin-top: 15px; }
+@media (max-width: 760px) {
+  .gallery { grid-template-columns: minmax(0, 706px); }
+}
+#palette { border: 0; padding: 0; }
+.stage { container-type: inline-size; }
+.stage canvas {
+  width: 704px;
+  max-width: none;
+  translate: min(0px, calc((100cqw - 704px) / 2)) 0;
+}

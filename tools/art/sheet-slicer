@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Convert a white-backed pose grid to baseline-aligned indexed sprite strips."""
+import argparse
+import json
+from collections import deque
+from pathlib import Path
+
+from PIL import Image, ImageColor
+
+SIZE = 256
+BASELINE = 232
+HEIGHT = 170
+
+
+def cutout(image, white=246):
+    """Flood from the cell perimeter, leaving enclosed white highlights intact."""
+    image = image.convert("RGBA")
+    w, h = image.size
+    pixels = image.load()
+    queue = deque([(x,y) for x in range(w) for y in (0,h-1)] +
+                  [(x,y) for y in range(h) for x in (0,w-1)])
+    seen = bytearray(w*h)
+    while queue:
+        x,y = queue.popleft()
+        if not (0 <= x < w and 0 <= y < h) or seen[y*w+x]:
+            continue
+        seen[y*w+x] = 1
+        r,g,b,a = pixels[x,y]
+        # The generated white matte can leave a light, near-neutral fringe
+        # around sharp edges. Flood through that fringe, too.
+        light, saturation = min(r,g,b), max(r,g,b)-min(r,g,b)
+        if a and not (light >= white or (light >= 185 and saturation <= 23)):
+            continue
+        pixels[x,y] = (0,0,0,0)
+        queue.extend(((x-1,y),(x+1,y),(x,y-1),(x,y+1)))
+    return image
+
+
+def seams(scores, parts):
+    """Find the lightest gutter near each nominal grid boundary."""
+    step = len(scores)/parts
+    radius = max(1,round(step*.12))
+    boundaries = [0]
+    for i in range(1,parts):
+        center = round(i*step)
+        edges = range(max(1,center-radius),min(len(scores)-1,center+radius)+1)
+        boundaries.append(min(edges,key=lambda j: (sum(scores[j-1:j+2]),abs(j-center))))
+    return [*boundaries,len(scores)]
+
+
+def grid(image, rows, columns, white=246):
+    rgb = image.convert("RGB")
+    x_ink = [0]*rgb.width
+    y_ink = [0]*rgb.height
+    for i, color in enumerate(rgb.get_flattened_data()):
+        if min(color) < white:
+            y, x = divmod(i,rgb.width)
+            x_ink[x] += 1
+            y_ink[y] += 1
+    xs = seams(x_ink,columns)
+    ys = seams(y_ink,rows)
+    for row in range(rows):
+        for col in range(columns):
+            cell = image.crop((xs[col],ys[row],xs[col+1],ys[row+1]))
+            isolated = cutout(cell, white)
+            bounds = isolated.getbbox()
+            if not bounds:
+                raise ValueError(f"Empty pose at row {row+1}, column {col+1}")
+            yield isolated.crop(bounds)
+
+
+def swatches(path):
+    return [ImageColor.getrgb(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def indexed(image, colors):
+    palette = Image.new("P",(1,1))
+    palette.putpalette([channel for color in colors for channel in color] +
+                       list(colors[-1])*(256-len(colors)))
+    mapped = image.convert("RGB").quantize(palette=palette,dither=Image.Dither.NONE)
+    result = mapped.convert("RGBA")
+    return Image.composite(result, Image.new("RGBA",image.size), image.getchannel("A"))
+
+
+def subject_center(image):
+    """Center the character mass, ignoring low props such as the sit campfire."""
+    y1 = round(image.height*.22)
+    y2 = max(y1+1,round(image.height*.6))
+    alpha = image.getchannel("A").crop((0,y1,image.width,y2))
+    weights = [0]*image.width
+    for index,value in enumerate(alpha.get_flattened_data()):
+        weights[index%image.width] += value
+    half = sum(weights)/2
+    cumulative = 0
+    for x,value in enumerate(weights):
+        cumulative += value
+        if cumulative >= half:
+            return x
+    return image.width//2
+
+
+def align(image, scale, colors, lift=0, center=None):
+    if scale <= 0 or lift < 0:
+        raise ValueError("Scale must be positive and lift must be nonnegative")
+    center = subject_center(image) if center is None else center
+    w,h = [max(1,round(length*scale)) for length in image.size]
+    image = indexed(image.resize((w,h),Image.Resampling.NEAREST),colors)
+    x = max(0,min(SIZE-w, SIZE//2-round(center*scale)))
+    y = BASELINE+1-h-lift
+    if w > SIZE or y < 0:
+        raise ValueError(f"Pose exceeds the {SIZE}px frame at assigned scale")
+    result = Image.new("RGBA",(SIZE,SIZE))
+    result.paste(image,(x,y))
+    return result
+
+
+def export(output, clips, palette_file, pending=None):
+    output.mkdir(parents=True,exist_ok=True)
+    metadata = {"frameWidth":SIZE,"frameHeight":SIZE,"baseline":BASELINE,
+                "centerX":SIZE//2,"standingHeight":HEIGHT,"tileSize":64,"zoom":1,
+                "palette":palette_file.name,"clips":{}}
+    for direction,animations in clips.items():
+        for name,(frames,fps) in animations.items():
+            strip = Image.new("RGBA",(SIZE*len(frames),SIZE))
+            for index,frame in enumerate(frames):
+                strip.paste(frame,(index*SIZE,0))
+            filename = f"{name}_{direction}.png"
+            strip.save(output/filename,optimize=True)
+            clip = metadata["clips"].setdefault(name,{"frames":0,"fps":fps,"directions":{},"directionFrames":{}})
+            clip["frames"] = max(clip["frames"],len(frames))
+            clip["directions"][direction] = filename
+            clip["directionFrames"][direction] = len(frames)
+    if pending:
+        metadata["pendingFrames"] = pending
+    (output/"sprite.json").write_text(json.dumps(metadata,indent=2)+"\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sheet",type=Path)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("--palette",type=Path,required=True)
+    parser.add_argument("--direction",choices=("down","up","left","right"),required=True)
+    parser.add_argument("--layout",type=Path,required=True,
+                        help="JSON with rows, columns, and clips mapping to zero-based cell indices")
+    parser.add_argument("--scale",type=float,help="Share this scale across sheets from the same source")
+    args = parser.parse_args()
+    layout = json.loads(args.layout.read_text())
+    poses = list(grid(Image.open(args.sheet),layout["rows"],layout["columns"]))
+    scale = args.scale or HEIGHT/poses[layout.get("standing",0)].height
+    colors = swatches(args.palette)
+    clips = {name:([align(poses[i],scale,colors,lift=lift) for i,lift in
+                    zip(spec["cells"],spec.get("groundOffsets",[0]*len(spec["cells"])),strict=True)],spec["fps"])
+             for name,spec in layout["clips"].items()}
+    export(args.output,{args.direction:clips},args.palette)
+
+
+if __name__ == "__main__":
+    main()

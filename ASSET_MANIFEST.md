@@ -1,5 +1,14 @@
 # Asset manifest
 
+| Current Phase 0 visual review | Location |
+|---|---|
+| Dracari Lanternguard directional concepts | [Concept PNGs](docs/art/concepts/) |
+| Whole-body sprite strips and palette metadata | [Runtime assets](public/art/dracari-lanternguard/) |
+| Animated previews | [GIFs](docs/art/previews/) |
+| 64 px tiles and plaza props | [Plaza atlas](public/art/plaza-64.png) |
+
+## Earlier art study
+
 | Asset | Status | Review sheet | Runtime |
 |---|---|---|---|
 | Type A base | Ready for visual review | [PNG](docs/art/a.png) | [Character atlases](public/art/) |

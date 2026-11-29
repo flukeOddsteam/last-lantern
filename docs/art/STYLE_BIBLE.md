@@ -1,5 +1,7 @@
 # Last Lantern art direction
 
+The [high-detail override](../spec/09_ART_STYLE_OVERRIDE.md) sets the current character and tile geometry. The original Phase 0 samples and measurements below document the earlier direction.
+
 Hearthhold holds warm ochre, weathered timber and oxidized brass against a violet dusk. Whisperwood answers with damp teal shadows and turquoise glowcaps. Keep luminous pixels scarce so the Last Lantern remains the strongest point of light.
 
 | Material | Treatment |

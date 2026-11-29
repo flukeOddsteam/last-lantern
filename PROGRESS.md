@@ -1,18 +1,12 @@
 # PROGRESS
 
-## Current phase · Phase 0 art direction and base body
+## Current phase · Phase 0 high-detail art review
 
-- ✅ Style bible and palettes for Hearthhold, eight biomes, six classes and UI
-- ✅ Base bodies Type A and B and Stonekin, with 79 clips and four facings
-- ✅ Lanternguard outfit parts, sword, tower shield and full animation coverage
-- ✅ Dracari horns, wings and tail plus one sample hairstyle
-- ✅ Hearthhold and Whisperwood tile samples, six-stage Last Lantern and animated campfire
-- ✅ Phase 0 shared FX, including seven-element hit sparks and slash arcs, dust, and fire and holy circles
-- ✅ Atlas packer, layer check, palette check, animation check, size check and 200-combination review grid
-- ✅ Day/night art showcase with playback controls and landscape touch validation
-- ✅ [Phase 0 report](PHASE_0_REPORT.md), [sprite sheets](docs/art/) and [screenshots](docs/screenshots/)
-- 🔒 Owner visual approval pending
-
-## Next phase
-
-Begin Phase 1 after owner approval of Phase 0. Phase 2 follows Phase 1, with a stop before Phase 3.
+- ✅ Added the 256 px frame, 170 px standing target, y=232 baseline, 64 px tiles and 1× camera override.
+- ✅ Generated and committed front, back and right-facing Dracari Lanternguard concept grids.
+- ✅ Implemented grid slicing, background removal, centering, palette quantization, strip export and validation.
+- ✅ Updated the day/night showcase for one whole-body character with independent material palette controls.
+- ✅ Exported and validated all 200 frames across 11 clips and four facings, plus 11 animated GIFs.
+- ✅ Tested 88 clip, direction and lighting combinations in Chromium.
+- [Phase 0 report](PHASE_0_REPORT.md) · [Concepts](docs/art/concepts/) · [Animated previews](docs/art/previews/)
+- 🔒 Owner visual approval pending. Phase 1 and additional characters remain gated.

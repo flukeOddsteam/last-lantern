@@ -1,0 +1,215 @@
+{
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "baseline": 232,
+  "centerX": 128,
+  "standingHeight": 170,
+  "tileSize": 64,
+  "zoom": 1,
+  "palette": "dracari-lanternguard.hex",
+  "clips": {
+    "idle": {
+      "frames": 4,
+      "fps": 4,
+      "directions": {
+        "down": "idle_down.png",
+        "up": "idle_up.png",
+        "right": "idle_right.png",
+        "left": "idle_left.png"
+      },
+      "directionFrames": {
+        "down": 4,
+        "up": 4,
+        "right": 4,
+        "left": 4
+      }
+    },
+    "walk": {
+      "frames": 6,
+      "fps": 9,
+      "directions": {
+        "down": "walk_down.png",
+        "up": "walk_up.png",
+        "right": "walk_right.png",
+        "left": "walk_left.png"
+      },
+      "directionFrames": {
+        "down": 6,
+        "up": 6,
+        "right": 6,
+        "left": 6
+      }
+    },
+    "dodge": {
+      "frames": 5,
+      "fps": 11,
+      "directions": {
+        "down": "dodge_down.png",
+        "up": "dodge_up.png",
+        "right": "dodge_right.png",
+        "left": "dodge_left.png"
+      },
+      "directionFrames": {
+        "down": 5,
+        "up": 5,
+        "right": 5,
+        "left": 5
+      }
+    },
+    "attack_1": {
+      "frames": 4,
+      "fps": 10,
+      "directions": {
+        "down": "attack_1_down.png",
+        "up": "attack_1_up.png",
+        "right": "attack_1_right.png",
+        "left": "attack_1_left.png"
+      },
+      "directionFrames": {
+        "down": 4,
+        "up": 4,
+        "right": 4,
+        "left": 4
+      }
+    },
+    "attack_2": {
+      "frames": 4,
+      "fps": 10,
+      "directions": {
+        "down": "attack_2_down.png",
+        "up": "attack_2_up.png",
+        "right": "attack_2_right.png",
+        "left": "attack_2_left.png"
+      },
+      "directionFrames": {
+        "down": 4,
+        "up": 4,
+        "right": 4,
+        "left": 4
+      }
+    },
+    "attack_3": {
+      "frames": 4,
+      "fps": 10,
+      "directions": {
+        "down": "attack_3_down.png",
+        "up": "attack_3_up.png",
+        "right": "attack_3_right.png",
+        "left": "attack_3_left.png"
+      },
+      "directionFrames": {
+        "down": 4,
+        "up": 4,
+        "right": 4,
+        "left": 4
+      }
+    },
+    "cast": {
+      "frames": 6,
+      "fps": 8,
+      "directions": {
+        "down": "cast_down.png",
+        "up": "cast_up.png",
+        "right": "cast_right.png",
+        "left": "cast_left.png"
+      },
+      "directionFrames": {
+        "down": 6,
+        "up": 6,
+        "right": 6,
+        "left": 6
+      }
+    },
+    "hit": {
+      "frames": 2,
+      "fps": 8,
+      "directions": {
+        "down": "hit_down.png",
+        "up": "hit_up.png",
+        "right": "hit_right.png",
+        "left": "hit_left.png"
+      },
+      "directionFrames": {
+        "down": 2,
+        "up": 2,
+        "right": 2,
+        "left": 2
+      }
+    },
+    "death": {
+      "frames": 6,
+      "fps": 6,
+      "directions": {
+        "down": "death_down.png",
+        "up": "death_up.png",
+        "right": "death_right.png",
+        "left": "death_left.png"
+      },
+      "directionFrames": {
+        "down": 6,
+        "up": 6,
+        "right": 6,
+        "left": 6
+      }
+    },
+    "run": {
+      "frames": 6,
+      "fps": 13,
+      "directions": {
+        "down": "run_down.png",
+        "up": "run_up.png",
+        "right": "run_right.png",
+        "left": "run_left.png"
+      },
+      "directionFrames": {
+        "down": 6,
+        "up": 6,
+        "right": 6,
+        "left": 6
+      }
+    },
+    "sit": {
+      "frames": 3,
+      "fps": 3,
+      "directions": {
+        "down": "sit_down.png",
+        "up": "sit_up.png",
+        "right": "sit_right.png",
+        "left": "sit_left.png"
+      },
+      "directionFrames": {
+        "down": 3,
+        "up": 3,
+        "right": 3,
+        "left": 3
+      }
+    }
+  },
+  "paletteSwaps": {
+    "hair": {
+      "#773d50": "#536c79",
+      "#753a4d": "#47606c",
+      "#6e394b": "#40515b",
+      "#622e3f": "#334651",
+      "#562f3a": "#303842"
+    },
+    "skin": {
+      "#fbd6b6": "#e8b592",
+      "#f2bd9e": "#d79677",
+      "#d08a5c": "#ad694d",
+      "#ab6b4f": "#86513f"
+    },
+    "eyes": {
+      "#fbd096": "#9deaee",
+      "#f6b766": "#69bbc7",
+      "#f2a168": "#4b9aaf"
+    },
+    "outfit": {
+      "#e3683d": "#da7490",
+      "#db5a32": "#c15f80",
+      "#d34e2c": "#a74a6c",
+      "#b74430": "#883959",
+      "#9e3d30": "#6e2b4a"
+    }
+  }
+}
