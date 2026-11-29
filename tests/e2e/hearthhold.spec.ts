@@ -4,7 +4,7 @@ async function create(page: Page, name: string) {
   await page.locator("#create [name=name]").fill(name);
   await page.locator("#create [name=hair]").selectOption("2");
   await page.getByRole("button", { name: "Create and enter" }).click();
-  await expect(page.locator("#game canvas")).toBeVisible();
+  await expect(page.locator("#game canvas:not(.light-layer)")).toBeVisible();
   await expect(page.locator("#game")).toHaveAttribute("aria-label", /online/);
 }
 

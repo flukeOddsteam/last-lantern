@@ -4,6 +4,7 @@ import express, {
   type NextFunction,
 } from "express";
 import { type PrismaClient } from "../generated/client.js";
+import { optionsRoutes } from "./options.js";
 import { characterRoutes } from "./characters.js";
 import { accountAuth } from "./auth.js";
 
@@ -14,7 +15,12 @@ export function createApp(
     infer Secret,
     infer Mail,
   ]
-    ? { secret: Secret; mail: Mail; origin: string }
+    ? {
+        secret: Secret;
+        mail: Mail;
+        origin: string;
+        moderators?: ReadonlySet<string>;
+      }
     : never,
 ) {
   const app = express();
@@ -37,6 +43,10 @@ export function createApp(
   const auth = accountAuth(db, options.secret, options.mail);
   app.use("/api/auth", auth.router);
   app.use("/api/characters", characterRoutes(db, auth.authenticate));
+  app.use(
+    "/api",
+    optionsRoutes(db, auth.authenticate, options.moderators ?? new Set()),
+  );
   app.get("/health", async (_req, res) => {
     try {
       await db.$queryRaw`SELECT 1`;

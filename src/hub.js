@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { ART, HEARTHHOLD, walkable } from "@last-lantern/shared";
+import { lightingLayer } from "./lighting.js";
 import { recolor } from "./palette.js";
 
 const artRoot = new URL(`${import.meta.env.BASE_URL}art/`, location.href);
@@ -27,7 +28,17 @@ const districtNotes = {
   gate: "Captain Garrick keeps watch over the road to Whisperwood.",
 };
 
-export function launchHub({ room, onNearby, onPresence, onReady }) {
+export function launchHub({
+  room,
+  onNearby,
+  onPresence,
+  onReady,
+  onPhase,
+  settings,
+}) {
+  let lighting;
+  let lastLight = 0;
+  let shownPhase;
   let touch = { dx: 0, dy: 0 };
   let waved = new Map();
   const actors = new Map();
@@ -128,6 +139,7 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
       this.lastInput = "";
       this.lastSent = 0;
       this.cameras.main.centerOn(HEARTHHOLD.spawn.x, HEARTHHOLD.spawn.y);
+      lighting = lightingLayer(document.getElementById("game"));
       onReady();
     }
 
@@ -156,7 +168,11 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
         document.activeElement?.tagName,
       );
       const active = (a, b) =>
-        Number(!chatFocused && (this.keys[a].isDown || this.keys[b].isDown));
+        Number(
+          !chatFocused &&
+            ((settings().movement !== "arrows" && this.keys[a].isDown) ||
+              (settings().movement !== "wasd" && this.keys[b].isDown)),
+        );
       const dx = touch.dx || active("D", "RIGHT") - active("A", "LEFT");
       const dy = touch.dy || active("S", "DOWN") - active("W", "UP");
       const next = `${dx},${dy}`;
@@ -171,6 +187,19 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
 
       const snapshot = room.state?.players;
       if (!snapshot) return;
+      if (time - lastLight >= 32) {
+        lastLight = time;
+        const nextPhase = lighting.draw(
+          this.cameras.main,
+          room.state.cycle ?? 120,
+          snapshot.get(room.sessionId),
+          settings().lighting,
+        );
+        if (nextPhase !== shownPhase) {
+          shownPhase = nextPhase;
+          onPhase(nextPhase);
+        }
+      }
       for (const [session, player] of snapshot.entries()) {
         let actor = actors.get(session);
         if (!actor) {
@@ -245,6 +274,7 @@ export function launchHub({ room, onNearby, onPresence, onReady }) {
     },
     destroy() {
       waved.clear();
+      lighting?.destroy();
       game.destroy(true);
     },
   };

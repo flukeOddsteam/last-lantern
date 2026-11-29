@@ -20,6 +20,67 @@ let world;
 let ramp;
 let preview;
 let entryGeneration = 0;
+let refreshing;
+let moderator = false;
+let settings = {
+  language: "en",
+  lighting: "full",
+  effects: true,
+  movement: "both",
+};
+let phase;
+let audio;
+const thai = { dawn: "รุ่งสาง", day: "กลางวัน", dusk: "พลบค่ำ", night: "กลางคืน" };
+const text = (en, th) => (settings.language === "th" ? th : en);
+
+function chime() {
+  if (!settings.effects || !audio || audio.state !== "running") return;
+  const oscillation = audio.createOscillator();
+  const gain = audio.createGain();
+  oscillation.type = "sine";
+  oscillation.frequency.value = 587.33;
+  gain.gain.setValueAtTime(0.07, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.27);
+  oscillation.connect(gain).connect(audio.destination);
+  oscillation.start();
+  oscillation.stop(audio.currentTime + 0.28);
+}
+document.addEventListener(
+  "pointerdown",
+  () => {
+    if (!settings.effects || typeof AudioContext === "undefined") return;
+    audio ??= new AudioContext();
+    void audio.resume().catch(() => {});
+  },
+  { passive: true, once: true },
+);
+
+function setPhase(value) {
+  if (phase && value !== phase) chime();
+  phase = value;
+  $("world-time").textContent = text(
+    value[0].toUpperCase() + value.slice(1),
+    thai[value],
+  );
+}
+
+function applyPreferences(result) {
+  settings = result.settings;
+  moderator = result.moderator;
+  document.documentElement.lang = settings.language;
+  $("entry").querySelector("h1").textContent = text(
+    "Enter Hearthhold",
+    "เข้าสู่เฮิร์ทโฮลด์",
+  );
+  $("characters").querySelector("h1").textContent = text(
+    "Choose your character",
+    "เลือกตัวละคร",
+  );
+  $("open-settings").textContent = text("Settings", "การตั้งค่า");
+  $("logout").textContent = text("Sign out", "ออกจากระบบ");
+  $("open-admin").hidden = !moderator;
+  if (phase) setPhase(phase);
+}
 
 function feedback(message) {
   $("feedback").textContent = message;
@@ -42,7 +103,7 @@ function guarded(action) {
     }
   };
 }
-async function request(path, body, authed = true) {
+async function request(path, body, authed = true, retry = true) {
   const headers = new Headers();
   if (accessToken && authed)
     headers.set("Authorization", `Bearer ${accessToken}`);
@@ -52,6 +113,24 @@ async function request(path, body, authed = true) {
     method: body === undefined ? "GET" : "POST",
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (
+    result.status === 401 &&
+    authed &&
+    retry &&
+    sessionStorage.getItem(redux)
+  ) {
+    refreshing ??= request(
+      "auth/refresh",
+      { token: sessionStorage.getItem(redux) },
+      false,
+    )
+      .then(stash)
+      .finally(() => {
+        refreshing = undefined;
+      });
+    await refreshing;
+    return request(path, body, true, false);
+  }
   if (result.status === 204) return;
   const data = await result.json();
   if (!result.ok)
@@ -67,9 +146,15 @@ function show(id) {
   for (const panel of ["entry", "characters", "world-panel"])
     $(panel).hidden = panel !== id;
   $("logout").hidden = id === "entry";
+  $("open-settings").hidden = id === "entry";
+  $("open-admin").hidden = id === "entry" || !moderator;
 }
 async function roster() {
-  const { characters } = await request("characters");
+  const [{ characters }, preferences] = await Promise.all([
+    request("characters"),
+    request("settings"),
+  ]);
+  applyPreferences(preferences);
   $("roster").replaceChildren(
     ...characters.map((character) => {
       const item = document.createElement("li");
@@ -94,6 +179,7 @@ async function enter(character) {
   const generation = ++entryGeneration;
   feedback("Entering Hearthhold…");
   const { launchHub } = await import("./hub.js");
+  await request("auth/me");
   const connection = await client.joinOrCreate("hearthhold", {
     characterId: character.id,
   });
@@ -109,7 +195,10 @@ async function enter(character) {
     ),
   );
   room.onMessage("emote", ({ session }) => world?.wave(session));
-  room.onMessage("notice", announce);
+  room.onMessage("notice", (value) => {
+    announce(value);
+    chime();
+  });
   room.onDrop(() => feedback("Connection dropped. Reconnecting…"));
   room.onReconnect(() => feedback("Reconnected to Hearthhold."));
   room.onLeave(() => {
@@ -123,6 +212,8 @@ async function enter(character) {
   world = launchHub({
     room,
     onNearby: feedback,
+    settings: () => settings,
+    onPhase: setPhase,
     onPresence: (count) => {
       $("game").setAttribute("aria-label", `Hearthhold · ${count} online`);
     },
@@ -206,6 +297,54 @@ for (const button of document.querySelectorAll("[data-move]")) {
   };
   button.onpointerup = button.onpointercancel = () => world?.move(0, 0);
 }
+
+for (const button of document.querySelectorAll("[data-close]")) {
+  button.onclick = () => $(button.dataset.close).close();
+}
+$("open-settings").onclick = () => {
+  const form = $("settings");
+  for (const [key, value] of Object.entries(settings)) {
+    if (typeof value === "boolean") form.elements[key].checked = value;
+    else form.elements[key].value = value;
+  }
+  $("settings-dialog").showModal();
+};
+$("settings").onsubmit = guarded(async (event) => {
+  const form = event.currentTarget;
+  applyPreferences(
+    await request("settings", {
+      ...fields(form),
+      effects: form.elements.effects.checked,
+    }),
+  );
+  $("settings-dialog").close();
+});
+async function adminPlayers() {
+  const { players, time } = await request("admin/players");
+  $("admin-result").textContent = `Current phase: ${time}`;
+  $("admin-players").replaceChildren(
+    ...players.map(({ name, job }) => {
+      const item = document.createElement("li");
+      item.textContent = `${name} · ${job}`;
+      return item;
+    }),
+  );
+}
+$("open-admin").onclick = guarded(async () => {
+  await adminPlayers();
+  $("admin-dialog").showModal();
+});
+$("admin-refresh").onclick = guarded(adminPlayers);
+$("admin-command").onsubmit = guarded(async (event) => {
+  const form = event.currentTarget;
+  try {
+    await request("admin/commands", fields(form));
+    form.reset();
+    await adminPlayers();
+  } catch (error) {
+    $("admin-result").textContent = error.message.replaceAll("_", " ");
+  }
+});
 
 const shadeLabels = {
   hair: ["Plum", "Slate", "Violet", "Sage"],

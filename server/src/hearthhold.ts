@@ -4,6 +4,7 @@ import { HEARTHHOLD, walkable } from "@last-lantern/shared";
 import { z } from "zod";
 import type { PrismaClient } from "../generated/client.js";
 import type { accountAuth } from "./auth.js";
+import { worldClock } from "./clock.js";
 import { directionFor, positionStep } from "./movement.js";
 
 class Player extends Schema {
@@ -31,8 +32,9 @@ defineTypes(Player, {
 
 class HubState extends Schema {
   players = new MapSchema<Player>();
+  cycle = 0;
 }
-defineTypes(HubState, { players: { map: Player } });
+defineTypes(HubState, { players: { map: Player }, cycle: "uint16" });
 
 type Options = {
   db: PrismaClient;
@@ -46,6 +48,26 @@ type Connection = {
 };
 type Input = { dx: number; dy: number; at: number };
 const current = new Map<string, Connection>();
+
+export const worldPlayers = {
+  list() {
+    return [...current.values()].map(({ player }) => ({
+      name: player.name,
+      job: player.job,
+    }));
+  },
+  announce(message: string) {
+    for (const { client } of current.values()) client.send("notice", message);
+  },
+  kick(name: string) {
+    const connection = [...current.values()].find(
+      ({ player }) => player.name === name,
+    );
+    if (!connection) return false;
+    connection.client.leave(4001, "Removed by a moderator");
+    return true;
+  },
+};
 const inputPayload = z.object({
   dx: z.number().int().min(-1).max(1),
   dy: z.number().int().min(-1).max(1),
@@ -70,6 +92,10 @@ export class Hearthhold extends Room<{ state: HubState }> {
 
   onCreate(options: Options) {
     this.options = options;
+    this.state.cycle = worldClock.read();
+    this.clock.setInterval(() => {
+      this.state.cycle = worldClock.read();
+    }, 500);
     this.onMessage("move", (client, payload: unknown) => {
       const valid = inputPayload.safeParse(payload);
       const now = Date.now();

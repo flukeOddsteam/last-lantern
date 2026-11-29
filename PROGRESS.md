@@ -17,5 +17,5 @@ Owner approved Phase 0. PR #1 merged into main at `9ce3d45`.
 - Part 1 · Workspace, persistence, Colyseus and account auth implemented. Browser and HTTP integration tests exercise the account gateway.
 - Part 2 · Account UI, saved character creation with palette previews, Hearthhold district navigation, multiplayer movement, chat and emotes implemented. Chromium covers registration through two-player chat and position save.
 - Part 2 follow-up · Finish Hearthhold buildings, NPC sprites and portraits, and additional race/class silhouettes. Current district markers and preview use the approved Dracari art set.
-- Part 3 · Lighting, admin, settings and end-to-end acceptance.
+- Part 3 · Shared 20-minute day/night clock, personal and plaza lights, saved settings, and verified-account moderator controls for time, announcements and disconnects implemented.
 - Phase 2 follows the Phase 1 gate. Stop before Phase 3.
