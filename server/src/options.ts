@@ -12,12 +12,31 @@ import type { accountAuth } from "./auth.js";
 import { worldClock } from "./clock.js";
 import { worldPlayers } from "./hearthhold.js";
 
-const settingsBody = z.object({
-  language: z.enum(["en", "th"]),
-  lighting: z.enum(["full", "low"]),
-  effects: z.boolean(),
-  movement: z.enum(["both", "arrows", "wasd"]),
-});
+const key = z
+  .string()
+  .regex(/^Key[A-Z]$/)
+  .optional();
+const settingsBody = z
+  .object({
+    language: z.enum(["en", "th"]),
+    lighting: z.enum(["full", "low"]),
+    effects: z.boolean(),
+    volume: z.number().int().min(0).max(100).optional(),
+    movement: z.enum(["both", "arrows", "wasd", "custom"]),
+    keyUp: key,
+    keyDown: key,
+    keyLeft: key,
+    keyRight: key,
+  })
+  .refine(
+    (value) =>
+      value.movement !== "custom" ||
+      new Set(
+        [value.keyUp, value.keyDown, value.keyLeft, value.keyRight].filter(
+          Boolean,
+        ),
+      ).size === 4,
+  );
 const defaults = {
   language: "en",
   lighting: "full",

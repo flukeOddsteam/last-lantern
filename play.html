@@ -10,69 +10,79 @@
 <body>
   <header class="top">
     <a class="brand" href="./play.html">LAST <span>LANTERN</span></a>
-    <a href="./">Art showcase</a>
-    <button id="open-settings" hidden>Settings</button>
-    <button id="open-admin" hidden>Admin</button>
+    <a href="./" data-th="ชมงานภาพ">Art showcase</a>
+    <button id="open-settings" hidden data-th="การตั้งค่า">Settings</button>
+    <button id="open-admin" hidden data-th="ผู้ดูแล">Admin</button>
     <button id="logout" hidden>Sign out</button>
   </header>
   <main>
     <section id="entry" class="panel">
-      <h1>Enter Hearthhold</h1>
+      <div class="title-art">
+        <h1>Last Lantern</h1>
+        <p data-th="แสงสุดท้ายแห่งเฮิร์ทโฮลด์">The last light of Hearthhold</p>
+      </div>
+      <h2 data-th="เข้าสู่เฮิร์ทโฮลด์">Enter Hearthhold</h2>
       <form id="auth">
-        <label>Email <input name="email" type="email" autocomplete="email" required></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" minlength="10" required></label>
-        <div class="actions"><button value="login">Sign in</button><button value="register">Create account</button></div>
+        <label><span data-th="อีเมล">Email</span> <input name="email" type="email" autocomplete="email" required></label>
+        <label><span data-th="รหัสผ่าน">Password</span> <input name="password" type="password" autocomplete="current-password" minlength="10" required></label>
+        <div class="actions"><button value="login" data-th="เข้าสู่ระบบ">Sign in</button><button value="register" data-th="สร้างบัญชี">Create account</button></div>
       </form>
-      <div class="actions"><button id="guest">Continue as guest</button><button id="forgot">Reset password</button></div>
+      <div class="actions"><button id="guest" data-th="เล่นเป็นผู้เยี่ยมชม">Continue as guest</button><button id="forgot" data-th="รีเซ็ตรหัสผ่าน">Reset password</button></div>
       <form id="reset" hidden>
-        <label>New password <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
-        <button>Save password</button>
+        <label><span data-th="รหัสผ่านใหม่">New password</span> <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+        <button data-th="บันทึกรหัสผ่าน">Save password</button>
       </form>
     </section>
     <section id="characters" class="panel" hidden>
-      <h1>Choose your character</h1>
+      <h1 data-th="เลือกตัวละคร">Choose your character</h1>
       <ul id="roster"></ul>
       <div class="creator">
         <form id="create">
-          <label>Name <input name="name" minlength="3" maxlength="20" required></label>
-          <label>Race <select name="race"><option>Dracari</option><option>Human</option></select></label>
-          <label>Class <select name="job"><option>Lanternguard</option><option>Emberweaver</option></select></label>
-          <label>Body <select name="body"><option>A</option><option>B</option></select></label>
-          <label>Hairstyle <select name="hairstyle" id="hairstyle"></select></label>
-          <fieldset id="colors"><legend>Palette</legend></fieldset>
-          <button>Create and enter</button>
+          <label><span data-th="ชื่อ">Name</span> <input name="name" minlength="3" maxlength="20" required></label>
+          <label><span data-th="เผ่าพันธุ์">Race</span> <select name="race"><option>Dracari</option><option>Human</option></select></label>
+          <label><span data-th="อาชีพ">Class</span> <select name="job"><option>Lanternguard</option><option>Emberweaver</option></select></label>
+          <label><span data-th="รูปร่าง">Body</span> <select name="body"><option>A</option><option>B</option></select></label>
+          <label><span data-th="ทรงผม">Hairstyle</span> <select name="hairstyle" id="hairstyle"></select></label>
+          <fieldset id="colors"><legend data-th="ชุดสี">Palette</legend></fieldset>
+          <button data-th="สร้างและเข้าเกม">Create and enter</button>
         </form>
         <div><canvas id="preview" width="256" height="256" aria-label="Character palette preview"></canvas>
           <p>Preview updates with your race, class, and palette.</p></div>
       </div>
     </section>
     <p id="feedback" role="status" aria-live="polite"></p>
+    <section id="loading" class="loading" hidden aria-labelledby="loading-heading">
+      <h2 id="loading-heading" data-th="กำลังโหลดเฮิร์ทโฮลด์">Loading Hearthhold</h2>
+      <progress id="loading-progress" max="1" aria-labelledby="loading-heading"></progress>
+    </section>
     <dialog id="npc-dialog">
       <div class="dialogue"><img id="npc-portrait" alt="" width="170" height="154">
         <div><h2 id="npc-name"></h2><p id="npc-line"></p>
-          <button type="button" data-close="npc-dialog">Continue</button>
+          <button type="button" data-close="npc-dialog" data-th="ต่อไป">Continue</button>
         </div>
       </div>
     </dialog>
     <dialog id="settings-dialog">
       <form id="settings">
-        <h2>Settings</h2>
-        <label>Language <select name="language"><option value="en">English</option><option value="th">ไทย</option></select></label>
-        <label>Lighting <select name="lighting"><option value="full">Full</option><option value="low">Low</option></select></label>
-        <label>Movement keys <select name="movement"><option value="both">WASD and arrows</option><option value="wasd">WASD</option><option value="arrows">Arrows</option></select></label>
-        <label class="toggle"><input type="checkbox" name="effects"> World chimes</label>
-        <button>Save</button>
-        <button type="button" data-close="settings-dialog">Close</button>
+        <h2 data-th="การตั้งค่า">Settings</h2>
+        <label><span data-th="ภาษา">Language</span> <select name="language"><option value="en">English</option><option value="th">ไทย</option></select></label>
+        <label><span data-th="แสง">Lighting</span> <select name="lighting"><option value="full" data-th="เต็มรูปแบบ">Full</option><option value="low" data-th="ประหยัด">Low</option></select></label>
+        <label><span data-th="ปุ่มควบคุม">Movement keys</span> <select name="movement"><option value="both">WASD and arrows</option><option value="wasd">WASD</option><option value="arrows" data-th="ปุ่มลูกศร">Arrows</option><option value="custom" data-th="กำหนดเอง">Custom</option></select></label>
+        <fieldset id="keybindings" hidden><legend data-th="ปุ่มเดิน">Movement bindings</legend></fieldset>
+        <label><span data-th="ระดับเสียง">Volume</span><input type="range" min="0" max="100" name="volume"></label>
+        <label class="toggle"><input type="checkbox" name="effects"> <span data-th="เสียงระฆังในเกม">World chimes</span></label>
+        <button data-th="บันทึก">Save</button>
+        <button type="button" data-close="settings-dialog" data-th="ปิด">Close</button>
       </form>
     </dialog>
     <dialog id="admin-dialog">
-      <h2>Hearthhold admin</h2>
-      <button id="admin-refresh">Refresh players</button>
+      <h2 data-th="ผู้ดูแลเฮิร์ทโฮลด์">Hearthhold admin</h2>
+      <button id="admin-refresh" data-th="รีเฟรชรายชื่อ">Refresh players</button>
       <ul id="admin-players"></ul>
       <form id="admin-command">
-        <label>Slash command <input name="command" maxlength="200" placeholder="/time night" required></label>
-        <button>Run</button>
-        <button type="button" data-close="admin-dialog">Close</button>
+        <label><span data-th="คำสั่ง">Slash command</span> <input name="command" maxlength="200" placeholder="/time night" required></label>
+        <button data-th="เรียกใช้">Run</button>
+        <button type="button" data-close="admin-dialog" data-th="ปิด">Close</button>
         <p>Commands · /time dawn|day|dusk|night · /announce message · /kick player</p>
         <p id="admin-result" role="status"></p>
       </form>
@@ -87,14 +97,14 @@
           <button data-move="0,1" aria-label="Move down">↓</button>
           <button data-move="1,0" aria-label="Move right">→</button>
         </div>
-        <button id="talk">Talk</button><button id="wave">Wave</button><button id="sit">Sit</button><button id="leave">Leave Hearthhold</button>
+        <button id="talk" data-th="คุย">Talk</button><button id="wave" data-th="โบกมือ">Wave</button><button id="sit" data-th="นั่ง">Sit</button><button id="leave" data-th="ออกจากเฮิร์ทโฮลด์">Leave Hearthhold</button>
       </div>
       <ul id="messages" aria-live="polite" aria-label="Chat history"></ul>
       <form id="chat">
-        <select name="scope" aria-label="Chat channel"><option value="map">Map</option><option value="world">World</option><option value="whisper">Whisper</option></select>
+        <select name="scope" aria-label="Chat channel"><option value="map" data-th="แผนที่">Map</option><option value="world" data-th="โลก">World</option><option value="whisper" data-th="กระซิบ">Whisper</option></select>
         <input name="target" maxlength="20" aria-label="Player name" placeholder="Player name" hidden>
         <input name="text" maxlength="160" aria-label="Message" placeholder="Message" required>
-        <button>Send</button>
+        <button data-th="ส่ง">Send</button>
       </form>
     </section>
   </main>

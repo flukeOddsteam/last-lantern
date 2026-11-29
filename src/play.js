@@ -32,18 +32,48 @@ let settings = {
   effects: true,
   movement: "both",
 };
+const bindings = {
+  keyUp: "KeyW",
+  keyDown: "KeyS",
+  keyLeft: "KeyA",
+  keyRight: "KeyD",
+};
+const localized = [...document.querySelectorAll("[data-th]")].map((node) => [
+  node,
+  node.textContent,
+]);
 let phase;
 let audio;
 const thai = { dawn: "รุ่งสาง", day: "กลางวัน", dusk: "พลบค่ำ", night: "กลางคืน" };
 const text = (en, th) => (settings.language === "th" ? th : en);
+const thaiDialogue = {
+  solenne:
+    "เปลวไฟเฝ้าคุ้มครองเฮิร์ทโฮลด์มานานกว่าพวกเราทุกคน ตราบใดที่เจ้าอยู่ที่นี่ ความอบอุ่นนี้เป็นของเจ้า",
+  brann: "ดาบทื่อทำให้เสียหายหนัก ขอเวลาข้าเตรียมเตาหลอมสักครู่",
+  ivo: "ข้ากำลังจัดชั้นอาวุธ ดาบดี ๆ จะพร้อมในไม่ช้า",
+  maren: "เกราะจะใช้ได้ดีก็ต่อเมื่อสวมพอดี โต๊ะวัดตัวจะเปิดเร็ว ๆ นี้",
+  pip: "ข้ามีทั้งน้ำมัน เชือก และของจิปาถะ ไว้กลับมาตอนร้านเปิดนะ",
+  corvina: "รายละเอียดเล็ก ๆ ทำให้แม้แต่ค่ำคืนที่มืดที่สุดน่าจดจำ",
+  otto: "ห้องนิรภัยมีที่สำหรับของทุกชิ้น เรากำลังตรวจนับชั้นเก็บของ",
+  hale: "กรุณาตรวจว่าชื่อกิลด์ใส่ในแบบฟอร์มได้พอดี แบบฟอร์มใกล้พร้อมแล้ว",
+  seraphine: "การกระทำมีส่วนกำหนดเส้นทางพอ ๆ กับคำพูด",
+  mimi: "เจ้ามีตาดีเรื่องสี ข้าจะเตรียมโต๊ะย้อมผ้าเร็ว ๆ นี้",
+  fern: "เมล็ดพืชต้องใช้เวลา คนเราก็เหมือนกันนะจ๊ะ",
+  rook: "ปลาที่ใหญ่ที่สุดที่ข้าเคยจับได้ยาวขนาดนี้ หรืออาจยาวกว่านิดหน่อย",
+  basil: "อาหารอุ่น ๆ กับเครื่องเทศสักหน่อยจะช่วยให้รู้สึกดีขึ้น",
+  wren: "เดินเบา ๆ ตรงคอกนะ นกบางตัวขี้ตกใจ",
+  garrick: "อยู่ในแนวรั้วไว้ก่อน อีกไม่นานเราจะฝึกการต่อสู้กัน",
+};
 
 function chime() {
-  if (!settings.effects || !audio || audio.state !== "running") return;
+  const volume = (settings.volume ?? 70) / 100;
+  if (!settings.effects || !volume || !audio || audio.state !== "running")
+    return;
   const oscillation = audio.createOscillator();
   const gain = audio.createGain();
   oscillation.type = "sine";
   oscillation.frequency.value = 587.33;
-  gain.gain.setValueAtTime(0.07, audio.currentTime);
+  gain.gain.setValueAtTime(0.07 * volume, audio.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.27);
   oscillation.connect(gain).connect(audio.destination);
   oscillation.start();
@@ -56,7 +86,7 @@ document.addEventListener(
     audio ??= new AudioContext();
     void audio.resume().catch(() => {});
   },
-  { passive: true, once: true },
+  { passive: true },
 );
 
 function setPhase(value) {
@@ -72,14 +102,8 @@ function applyPreferences(result) {
   settings = result.settings;
   moderator = result.moderator;
   document.documentElement.lang = settings.language;
-  $("entry").querySelector("h1").textContent = text(
-    "Enter Hearthhold",
-    "เข้าสู่เฮิร์ทโฮลด์",
-  );
-  $("characters").querySelector("h1").textContent = text(
-    "Choose your character",
-    "เลือกตัวละคร",
-  );
+  for (const [node, en] of localized)
+    node.textContent = text(en, node.dataset.th);
   $("open-settings").textContent = text("Settings", "การตั้งค่า");
   $("logout").textContent = text("Sign out", "ออกจากระบบ");
   $("open-admin").hidden = !moderator;
@@ -181,63 +205,89 @@ function announce(text) {
 }
 async function enter(character) {
   const generation = ++entryGeneration;
-  feedback("Entering Hearthhold…");
-  const { launchHub } = await import("./hub.js");
-  await request("auth/me");
-  const connection = await client.joinOrCreate("hearthhold", {
-    characterId: character.id,
-  });
-  if (generation !== entryGeneration) {
-    await connection.leave();
-    return;
-  }
-  room = connection;
-  room.reconnection.minUptime = 0;
-  $("messages").replaceChildren();
-  room.onMessage("chat", (message) =>
-    announce(
-      `[${message.scope}] ${message.from} → ${message.to ? message.to + ": " : ""}${message.text}`,
-    ),
-  );
-  room.onMessage("emote", ({ session }) => world?.wave(session));
-  room.onMessage("notice", (value) => {
-    announce(value);
-    chime();
-  });
-  room.onDrop(() => feedback("Connection dropped. Reconnecting…"));
-  room.onReconnect(() => feedback("Reconnected to Hearthhold."));
-  room.onLeave(() => {
-    if (room !== connection) return;
-    world?.destroy();
-    world = undefined;
-    room = undefined;
-    void roster().catch(() => show("entry"));
-  });
-  show("world-panel");
-  world = launchHub({
-    room,
-    onNearby: feedback,
-    settings: () => settings,
-    onNpc: (name, line, id) => {
-      $("npc-name").textContent = name;
-      $("npc-line").textContent = line;
-      $("npc-portrait").src = new URL(`hearthhold/${id}-portrait.png`, artRoot);
-      $("npc-dialog").showModal();
-    },
-    onPhase: setPhase,
-    onLoading: (progress) =>
-      feedback(`Loading Hearthhold… ${Math.round(progress * 100)}%`),
-    onPresence: (count) => {
-      $("game").setAttribute("aria-label", `Hearthhold · ${count} online`);
-    },
-    onReady: () =>
-      feedback(
-        "WASD or arrow keys to move. Select a district sign when nearby.",
+  $("loading").hidden = false;
+  $("loading-progress").removeAttribute("value");
+  try {
+    feedback("Entering Hearthhold…");
+    const { launchHub } = await import("./hub.js");
+    await request("auth/me");
+    const connection = await client.joinOrCreate("hearthhold", {
+      characterId: character.id,
+    });
+    if (generation !== entryGeneration) {
+      await connection.leave();
+      return;
+    }
+    room = connection;
+    room.reconnection.minUptime = 0;
+    $("messages").replaceChildren();
+    room.onMessage("chat", (message) =>
+      announce(
+        `[${message.scope}] ${message.from} → ${message.to ? message.to + ": " : ""}${message.text}`,
       ),
-  });
+    );
+    room.onMessage("emote", ({ session }) => world?.wave(session));
+    room.onMessage("notice", (value) => {
+      announce(value);
+      chime();
+    });
+    room.onDrop(() => feedback("Connection dropped. Reconnecting…"));
+    room.onReconnect(() => feedback("Reconnected to Hearthhold."));
+    room.onLeave(() => {
+      if (room !== connection) return;
+      world?.destroy();
+      world = undefined;
+      room = undefined;
+      void roster().catch(() => show("entry"));
+    });
+    show("world-panel");
+    world = launchHub({
+      room,
+      onNearby: feedback,
+      settings: () => settings,
+      onNpc: (name, line, id) => {
+        $("npc-name").textContent = name;
+        $("npc-line").textContent = text(line, thaiDialogue[id] ?? line);
+        $("npc-portrait").src = new URL(
+          `hearthhold/${id}-portrait.png`,
+          artRoot,
+        );
+        $("npc-dialog").showModal();
+      },
+      onPhase: setPhase,
+      onLoading: (progress) => {
+        $("loading-progress").value = progress;
+      },
+      onLoadError: () => {
+        $("loading").hidden = true;
+        feedback(
+          text(
+            "Some Hearthhold artwork failed to load.",
+            "โหลดภาพเฮิร์ทโฮลด์บางส่วนไม่สำเร็จ",
+          ),
+        );
+      },
+      onPresence: (count) => {
+        $("game").setAttribute("aria-label", `Hearthhold · ${count} online`);
+      },
+      onReady: () => {
+        $("loading").hidden = true;
+        feedback(
+          text(
+            "Use your movement keys. Select a district sign when nearby.",
+            "ใช้ปุ่มเดินและเลือกป้ายเขตเมื่ออยู่ใกล้",
+          ),
+        );
+      },
+    });
+  } catch (error) {
+    if (generation === entryGeneration) $("loading").hidden = true;
+    throw error;
+  }
 }
 async function leave() {
   ++entryGeneration;
+  $("loading").hidden = true;
   const existing = room;
   room = undefined;
   world?.destroy();
@@ -299,9 +349,13 @@ $("chat").elements.scope.onchange = () => {
   $("chat").elements.target.hidden =
     $("chat").elements.scope.value !== "whisper";
 };
-$("chat").onsubmit = guarded((event) => {
-  const { scope, target, text } = fields(event.currentTarget);
-  room?.send("chat", { scope, text, target: target || undefined });
+$("chat").onsubmit = guarded(async (event) => {
+  const { scope, target, text: message } = fields(event.currentTarget);
+  if (/^\/(?:time|announce|kick)(?:\s|$)/.test(message.trim())) {
+    const result = await request("admin/commands", { command: message.trim() });
+    announce(`Command applied · ${result.time}`);
+  } else
+    room?.send("chat", { scope, text: message, target: target || undefined });
   $("chat").elements.text.value = "";
 });
 for (const button of document.querySelectorAll("[data-move]")) {
@@ -315,19 +369,46 @@ for (const button of document.querySelectorAll("[data-move]")) {
 for (const button of document.querySelectorAll("[data-close]")) {
   button.onclick = () => $(button.dataset.close).close();
 }
+const settingsForm = $("settings");
+for (const [name, label] of Object.entries({
+  keyUp: "Up",
+  keyDown: "Down",
+  keyLeft: "Left",
+  keyRight: "Right",
+})) {
+  const field = document.createElement("label");
+  field.textContent = label;
+  const select = document.createElement("select");
+  select.name = name;
+  for (const letter of "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+    select.add(new Option(letter, `Key${letter}`));
+  field.append(select);
+  $("keybindings").append(field);
+}
+function showBindings() {
+  $("keybindings").hidden = settingsForm.elements.movement.value !== "custom";
+}
+settingsForm.elements.movement.onchange = showBindings;
 $("open-settings").onclick = () => {
-  const form = $("settings");
-  for (const [key, value] of Object.entries(settings)) {
-    if (typeof value === "boolean") form.elements[key].checked = value;
-    else form.elements[key].value = value;
+  for (const [name, value] of Object.entries({
+    ...bindings,
+    volume: 70,
+    ...settings,
+  })) {
+    const field = settingsForm.elements[name];
+    if (typeof value === "boolean") field.checked = value;
+    else field.value = value;
   }
+  showBindings();
   $("settings-dialog").showModal();
 };
-$("settings").onsubmit = guarded(async (event) => {
+settingsForm.onsubmit = guarded(async (event) => {
   const form = event.currentTarget;
+  const input = fields(form);
   applyPreferences(
     await request("settings", {
-      ...fields(form),
+      ...input,
+      volume: Number(input.volume),
       effects: form.elements.effects.checked,
     }),
   );

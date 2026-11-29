@@ -50,3 +50,9 @@ The API exposes `GET /health` and account endpoints under `/api/auth`. Account a
 Open **Play** from the art showcase. Register or continue as a guest, choose a character and palette, then use arrow keys, WASD, or touch controls. Join from a second browser context to test presence and map, world, or whisper chat. Position is saved automatically and on room exit.
 
 Race, class, body, hairstyle, and four palette selections are saved per character. The preview and world use the same whole-body art. Choose **Talk** near a resident for portrait dialogue. Rebuild the supplemental character, prop and portrait artwork with `python3 tools/art/build-hearthhold`.
+
+### Phase 1 world settings and moderation
+
+The server advances dawn, day, dusk, and night on a shared 20-minute cycle. The settings dialog saves chime volume, lighting quality, language, and movement presets or four custom letter keys. Thai and English chat filtering runs on the server before chat is delivered.
+
+Set `MODERATOR_EMAILS` in `server/.env` to a comma-separated list of verified operator emails. Operators can use the admin panel or type `/time night`, `/announce message`, and `/kick player` in chat. [Phase 1 report](PHASE_1_REPORT.md)

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { PrismaClient } from "../generated/client.js";
 import type { accountAuth } from "./auth.js";
 import { worldClock } from "./clock.js";
+import { filterChat } from "./profanity.js";
 import { directionFor, positionStep } from "./movement.js";
 
 class Player extends Schema {
@@ -257,7 +258,12 @@ export class Hearthhold extends Room<{ state: HubState }> {
       return;
     this.lastChat.set(client.sessionId, now);
     const { scope, text, target } = valid.data;
-    const message = { scope, from: sender.name, text, to: target };
+    const message = {
+      scope,
+      from: sender.name,
+      text: filterChat(text),
+      to: target,
+    };
     if (scope === "map") this.broadcast("chat", message);
     if (scope === "world")
       for (const entry of current.values()) entry.client.send("chat", message);

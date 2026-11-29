@@ -41,12 +41,20 @@ export function launchHub({
   onPresence,
   onReady,
   onLoading,
+  onLoadError,
   onPhase,
   settings,
 }) {
   let lighting;
   let lastLight = 0;
   let shownPhase;
+  const held = new Set();
+  const capture = (event) => held.add(event.code);
+  const release = (event) => held.delete(event.code);
+  const clear = () => held.clear();
+  window.addEventListener("keydown", capture);
+  window.addEventListener("keyup", release);
+  window.addEventListener("blur", clear);
   let lastPresence = -1;
   let touch = { dx: 0, dy: 0 };
   let waved = new Map();
@@ -56,6 +64,7 @@ export function launchHub({
   class Plaza extends Phaser.Scene {
     preload() {
       this.load.on("progress", onLoading);
+      this.load.on("loaderror", onLoadError);
 
       this.load.image(
         "hair-styles",
@@ -276,14 +285,20 @@ export function launchHub({
       const chatFocused = ["INPUT", "SELECT", "TEXTAREA"].includes(
         document.activeElement?.tagName,
       );
-      const active = (a, b) =>
+      const active = (a, b, binding) =>
         Number(
           !chatFocused &&
-            ((settings().movement !== "arrows" && this.keys[a].isDown) ||
-              (settings().movement !== "wasd" && this.keys[b].isDown)),
+            !document.querySelector("dialog[open]") &&
+            (settings().movement === "custom"
+              ? held.has(settings()[binding])
+              : (settings().movement !== "arrows" && this.keys[a].isDown) ||
+                (settings().movement !== "wasd" && this.keys[b].isDown)),
         );
-      const dx = touch.dx || active("D", "RIGHT") - active("A", "LEFT");
-      const dy = touch.dy || active("S", "DOWN") - active("W", "UP");
+      const dx =
+        touch.dx ||
+        active("D", "RIGHT", "keyRight") - active("A", "LEFT", "keyLeft");
+      const dy =
+        touch.dy || active("S", "DOWN", "keyDown") - active("W", "UP", "keyUp");
       const next = `${dx},${dy}`;
       if (
         next !== this.lastInput ||
@@ -425,6 +440,9 @@ export function launchHub({
     },
     destroy() {
       waved.clear();
+      window.removeEventListener("keydown", capture);
+      window.removeEventListener("keyup", release);
+      window.removeEventListener("blur", clear);
       lighting?.destroy();
       game.destroy(true);
     },

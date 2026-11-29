@@ -36,3 +36,10 @@ dialog::backdrop{background:#100d16a0}
 
 .dialogue{display:flex;align-items:center;gap:10px}
 .dialogue img{object-fit:contain;image-rendering:pixelated;max-width:40%;height:auto}
+
+.title-art{padding:26px 22px;background:linear-gradient(90deg,#211e2b 36%,#211e2b50),url("/art/hearthhold/guild.png") no-repeat right 12px center;background-size:auto,165px;border-bottom:1px solid #665060;margin-bottom:18px}
+.title-art h1{font-size:clamp(2.3rem,6vw,3.6rem);margin:0}
+.title-art p{color:#efbb84;margin:6px 0}
+.loading{position:fixed;inset:0;z-index:300;display:grid;place-content:center;text-align:center;background:#15131cf5}
+.loading progress{width:min(330px,76vw);accent-color:#e6ad68}
+#keybindings label{display:inline-grid;width:48%}

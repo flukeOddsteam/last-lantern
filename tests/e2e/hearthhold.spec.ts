@@ -15,6 +15,9 @@ test("register, create, move, see another player and chat in Hearthhold", async 
 }) => {
   const stamp = Date.now().toString(36);
   await page.goto("/play.html");
+  await expect(
+    page.getByRole("heading", { name: "Last Lantern" }),
+  ).toBeVisible();
   await page.locator("#auth [name=email]").fill(`lantern-${stamp}@example.com`);
   await page.locator("#auth [name=password]").fill("test-passphrase");
   const account = page.waitForResponse((response) =>
@@ -26,6 +29,28 @@ test("register, create, move, see another player and chat in Hearthhold", async 
   await page.locator("#create [name=job]").selectOption("Emberweaver");
   await page.locator("#create [name=body]").selectOption("B");
   await page.locator("#create [name=hairstyle]").selectOption("3");
+  const preview = page.locator("#preview");
+  const pixels = () =>
+    preview.evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
+  await expect
+    .poll(() =>
+      preview.evaluate((canvas) =>
+        (canvas as HTMLCanvasElement)
+          .getContext("2d")!
+          .getImageData(0, 0, 256, 256)
+          .data.some((value) => value > 0),
+      ),
+    )
+    .toBe(true);
+  for (const material of ["hair", "skin", "eyes", "outfit"]) {
+    const before = await pixels();
+    await page.locator(`#create [name=${material}]`).selectOption("1");
+    await expect.poll(pixels).not.toBe(before);
+  }
+  await page.route("**/plaza-64.json", async (route) => {
+    await expect(page.locator("#loading")).toBeVisible();
+    await route.continue();
+  });
   await create(page, `Wick ${stamp}`);
   await page.getByRole("button", { name: "Talk", exact: true }).click();
   await expect(page.locator("#npc-name")).toHaveText("Elder Solenne");
@@ -34,6 +59,20 @@ test("register, create, move, see another player and chat in Hearthhold", async 
     /solenne-portrait/,
   );
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.locator("#loading")).toBeHidden();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.locator("#settings [name=movement]").selectOption("custom");
+  await page.locator("#settings [name=keyRight]").selectOption("KeyL");
+  await page.locator("#settings [name=volume]").fill("25");
+  await page.locator("#settings [name=language]").selectOption("th");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "th");
+  await page.getByRole("button", { name: "การตั้งค่า", exact: true }).click();
+  await expect(page.locator("#settings [name=keyRight]")).toHaveValue("KeyL");
+  await expect(page.locator("#settings [name=volume]")).toHaveValue("25");
+  await page.locator("#settings [name=language]").selectOption("en");
+  await page.getByRole("button", { name: "บันทึก", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
   const context = await browser.newContext();
   try {
@@ -50,15 +89,15 @@ test("register, create, move, see another player and chat in Hearthhold", async 
       "Hearthhold · 2 online",
     );
 
-    await page.keyboard.down("ArrowRight");
+    await page.keyboard.down("l");
     await page.waitForTimeout(500);
-    await page.keyboard.up("ArrowRight");
+    await page.keyboard.up("l");
     await page
       .getByRole("textbox", { name: "Message" })
-      .fill("The lantern is lit.");
+      .fill("The lantern is lit. SHIT! สัส");
     await page.getByRole("button", { name: "Send" }).click();
     await expect(other.locator("#messages")).toContainText(
-      "The lantern is lit.",
+      "The lantern is lit. ••••! •••",
     );
     await page.getByRole("button", { name: "Leave Hearthhold" }).click();
     await expect(other.locator("#game")).toHaveAttribute(
@@ -74,6 +113,14 @@ test("register, create, move, see another player and chat in Hearthhold", async 
           },
         );
         const { characters } = await response.json();
+        expect(characters[0].appearance).toMatchObject({
+          body: "B",
+          hairstyle: 3,
+          hair: 2,
+          skin: 1,
+          eyes: 1,
+          outfit: 1,
+        });
         return characters[0].x;
       })
       .toBeGreaterThan(832);

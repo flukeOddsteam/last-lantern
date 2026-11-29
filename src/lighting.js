@@ -1,4 +1,4 @@
-import { daylight, HEARTHHOLD } from "@last-lantern/shared";
+import { ART, daylight, HEARTHHOLD } from "@last-lantern/shared";
 
 const lantern = HEARTHHOLD.landmarks.find((item) => item.kind === "lantern");
 const campfire = HEARTHHOLD.landmarks.find((item) => item.kind === "campfire");
@@ -35,9 +35,10 @@ export function lightingLayer(parent) {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (quality === "low") return phase;
       ctx.globalCompositeOperation = "destination-out";
-      disk(x(lantern.x), y(lantern.y - 30), 245, "white", 0.95);
+      disk(x(lantern.x), y(lantern.y - 30), ART.tile * 4, "white", 0.95);
       disk(x(campfire.x), y(campfire.y - 12), 106, "white", 0.85);
-      if (player) disk(x(player.x), y(player.y - 43), 110, "white", 0.84);
+      if (player)
+        disk(x(player.x), y(player.y - 43), ART.tile * 4, "white", 0.84);
       ctx.globalCompositeOperation = "source-over";
       disk(x(lantern.x), y(lantern.y - 39), 154, "#ef953d", darkness * 0.24);
       disk(x(campfire.x), y(campfire.y - 19), 76, "#ff823c", darkness * 0.2);
