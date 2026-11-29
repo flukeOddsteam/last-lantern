@@ -17,7 +17,9 @@ export function readConfig() {
     port: Number(process.env.PORT || 2567),
     clientOrigin: new URL(process.env.CLIENT_ORIGIN || "http://localhost:5173")
       .origin,
-    appUrl: new URL(process.env.PUBLIC_APP_URL || "http://localhost:5173"),
+    appUrl: new URL(
+      process.env.PUBLIC_APP_URL || "http://localhost:5173/play.html",
+    ),
     secret: new TextEncoder().encode(secret),
     smtpUrl,
     smtpFrom,

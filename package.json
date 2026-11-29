@@ -17,6 +17,8 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@colyseus/sdk": "0.17.43",
+    "phaser": "3.90.0",
     "vite": "8.4.0"
   },
   "workspaces": [

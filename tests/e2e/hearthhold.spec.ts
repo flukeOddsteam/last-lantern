@@ -1,0 +1,72 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function create(page: Page, name: string) {
+  await page.locator("#create [name=name]").fill(name);
+  await page.locator("#create [name=hair]").selectOption("2");
+  await page.getByRole("button", { name: "Create and enter" }).click();
+  await expect(page.locator("#game canvas")).toBeVisible();
+  await expect(page.locator("#game")).toHaveAttribute("aria-label", /online/);
+}
+
+test("register, create, move, see another player and chat in Hearthhold", async ({
+  page,
+  browser,
+  request,
+}) => {
+  const stamp = Date.now().toString(36);
+  await page.goto("/play.html");
+  await page.locator("#auth [name=email]").fill(`lantern-${stamp}@example.com`);
+  await page.locator("#auth [name=password]").fill("test-passphrase");
+  const account = page.waitForResponse((response) =>
+    response.url().endsWith("/auth/register"),
+  );
+  await page.getByRole("button", { name: "Create account" }).click();
+  const { accessToken } = await (await account).json();
+  await create(page, `Wick ${stamp}`);
+
+  const context = await browser.newContext();
+  try {
+    const other = await context.newPage();
+    await other.goto("/play.html");
+    await other.getByRole("button", { name: "Continue as guest" }).click();
+    await create(other, `Guest ${stamp}`);
+    await expect(page.locator("#game")).toHaveAttribute(
+      "aria-label",
+      "Hearthhold · 2 online",
+    );
+    await expect(other.locator("#game")).toHaveAttribute(
+      "aria-label",
+      "Hearthhold · 2 online",
+    );
+
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(500);
+    await page.keyboard.up("ArrowRight");
+    await page
+      .getByRole("textbox", { name: "Message" })
+      .fill("The lantern is lit.");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(other.locator("#messages")).toContainText(
+      "The lantern is lit.",
+    );
+    await page.getByRole("button", { name: "Leave Hearthhold" }).click();
+    await expect(other.locator("#game")).toHaveAttribute(
+      "aria-label",
+      "Hearthhold · 1 online",
+    );
+    await expect
+      .poll(async () => {
+        const response = await request.get(
+          "http://localhost:27568/api/characters",
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          },
+        );
+        const { characters } = await response.json();
+        return characters[0].x;
+      })
+      .toBeGreaterThan(832);
+  } finally {
+    await context.close();
+  }
+});

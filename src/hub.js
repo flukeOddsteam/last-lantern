@@ -1,0 +1,251 @@
+import Phaser from "phaser";
+import { ART, HEARTHHOLD, walkable } from "@last-lantern/shared";
+import { recolor } from "./palette.js";
+
+const artRoot = new URL(`${import.meta.env.BASE_URL}art/`, location.href);
+const spriteRoot = new URL("dracari-lanternguard/", artRoot);
+const facings = ["down", "up", "right", "left"];
+const poses = ["idle", "walk", "sit"];
+const npcNames = {
+  lantern: "Elder Solenne",
+  forge: "Brann",
+  market: "Pip",
+  guild: "Registrar Hale",
+  tailor: "Mimi",
+  farm: "Granny Fern",
+  stable: "Wren",
+  gate: "Captain Garrick",
+};
+const districtNotes = {
+  lantern: "The Last Lantern is Hearthhold’s heart. Stay near its light.",
+  forge: "The forge is warm. Brann is preparing his tools.",
+  market: "Pip is getting the market stalls ready.",
+  guild: "Ask Hale about Hearthhold’s guilds when the hall opens.",
+  tailor: "Mimi is preparing her palette and fabric.",
+  farm: "Granny Fern is tending the farmstead.",
+  stable: "Wren is looking after the animals.",
+  gate: "Captain Garrick keeps watch over the road to Whisperwood.",
+};
+
+export function launchHub({ room, onNearby, onPresence, onReady }) {
+  let touch = { dx: 0, dy: 0 };
+  let waved = new Map();
+  const actors = new Map();
+  const paint = new Map();
+
+  class Plaza extends Phaser.Scene {
+    preload() {
+      this.load.json("terrain", new URL("plaza-64.json", artRoot).href);
+      this.load.image("tiles", new URL("plaza-64.png", artRoot).href);
+      this.load.json("character", new URL("sprite.json", spriteRoot).href);
+      for (const pose of poses)
+        for (const direction of facings) {
+          const name = `${pose}_${direction}`;
+          this.load.spritesheet(name, new URL(`${name}.png`, spriteRoot).href, {
+            frameWidth: ART.frame,
+            frameHeight: ART.frame,
+          });
+        }
+    }
+
+    create() {
+      const terrain = this.cache.json.get("terrain").resources;
+      this.manifest = this.cache.json.get("character");
+      const tiles = this.textures.get("tiles");
+      for (const [name, rect] of Object.entries(terrain))
+        tiles.add(name, 0, ...rect.slice(1, 5));
+      for (let row = 0; row < HEARTHHOLD.rows; row++)
+        for (let col = 0; col < HEARTHHOLD.columns; col++) {
+          const x = col * ART.tile + ART.tile / 2;
+          const y = row * ART.tile + ART.tile / 2;
+          const core =
+            Math.abs(x - HEARTHHOLD.spawn.x) < 190 || Math.abs(y - 700) < 84;
+          const sample = (row * 11 + col * 7) % 4;
+          const key =
+            walkable(x, y) || core
+              ? `hearthhold_${core ? sample : 4 + (sample % 2)}`
+              : `whisperwood_${sample}`;
+          this.add.image(x, y, "tiles", key);
+        }
+      for (const landmark of HEARTHHOLD.landmarks) {
+        const prop =
+          landmark.kind === "lantern"
+            ? "lantern_3_0"
+            : landmark.kind === "campfire"
+              ? "campfire_0_0"
+              : "tree_0_0";
+        if (terrain[prop]) {
+          const frame = terrain[prop];
+          this.add
+            .image(
+              landmark.x - 64 + frame[5],
+              landmark.y - 111 + frame[6],
+              "tiles",
+              prop,
+            )
+            .setOrigin(0)
+            .setDepth(landmark.y);
+        }
+        const text = [landmark.name, npcNames[landmark.kind]]
+          .filter(Boolean)
+          .join(" · ");
+        this.add
+          .text(landmark.x, landmark.y + 18, text, {
+            fontFamily: "system-ui",
+            fontSize: "13px",
+            color: "#f4e5ca",
+            backgroundColor: "#27212ddb",
+            padding: { x: 5, y: 3 },
+          })
+          .setOrigin(0.5)
+          .setDepth(1800)
+          .setInteractive()
+          .on("pointerup", () => {
+            const local = room.state?.players?.get(room.sessionId);
+            if (
+              !local ||
+              Phaser.Math.Distance.Between(
+                local.x,
+                local.y,
+                landmark.x,
+                landmark.y,
+              ) > 130
+            ) {
+              onNearby("Move closer to interact.");
+              return;
+            }
+            onNearby(districtNotes[landmark.kind] || landmark.name);
+          });
+      }
+      this.keys = this.input.keyboard.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT");
+      this.cameras.main.setBounds(
+        0,
+        0,
+        HEARTHHOLD.columns * ART.tile,
+        HEARTHHOLD.rows * ART.tile,
+      );
+      this.cameras.main.setZoom(ART.zoom);
+      this.lastInput = "";
+      this.lastSent = 0;
+      this.cameras.main.centerOn(HEARTHHOLD.spawn.x, HEARTHHOLD.spawn.y);
+      onReady();
+    }
+
+    variant(base, colors) {
+      const key = `${base}:${JSON.stringify(colors)}`;
+      if (paint.has(key)) return key;
+      const source = this.textures.get(base).getSourceImage();
+      const canvas = document.createElement("canvas");
+      canvas.width = source.width;
+      canvas.height = source.height;
+      recolor(
+        source,
+        canvas.getContext("2d", { willReadFrequently: true }),
+        colors,
+        this.manifest.paletteSwaps,
+      );
+      const texture = this.textures.addCanvas(key, canvas);
+      for (let i = 0; i < source.width / ART.frame; i++)
+        texture.add(i, 0, i * ART.frame, 0, ART.frame, ART.frame);
+      paint.set(key, true);
+      return key;
+    }
+
+    update(time, dt) {
+      const chatFocused = ["INPUT", "SELECT", "TEXTAREA"].includes(
+        document.activeElement?.tagName,
+      );
+      const active = (a, b) =>
+        Number(!chatFocused && (this.keys[a].isDown || this.keys[b].isDown));
+      const dx = touch.dx || active("D", "RIGHT") - active("A", "LEFT");
+      const dy = touch.dy || active("S", "DOWN") - active("W", "UP");
+      const next = `${dx},${dy}`;
+      if (
+        next !== this.lastInput ||
+        (next !== "0,0" && time - this.lastSent >= 85)
+      ) {
+        this.lastInput = next;
+        this.lastSent = time;
+        if (room.connection.isOpen) room.send("move", { dx, dy });
+      }
+
+      const snapshot = room.state?.players;
+      if (!snapshot) return;
+      for (const [session, player] of snapshot.entries()) {
+        let actor = actors.get(session);
+        if (!actor) {
+          const sprite = this.add
+            .sprite(player.x, player.y, "idle_down", 0)
+            .setOrigin(0.5, ART.footBaseline / ART.frame);
+          const name = this.add
+            .text(player.x, player.y - 174, player.name, {
+              fontFamily: "system-ui",
+              fontSize: "14px",
+              color: session === room.sessionId ? "#ffd68a" : "#f2e9dc",
+              stroke: "#15131c",
+              strokeThickness: 4,
+            })
+            .setOrigin(0.5, 1);
+          actor = { sprite, name, colors: JSON.parse(player.colors) };
+          actors.set(session, actor);
+          onPresence(snapshot.size);
+          if (session === room.sessionId)
+            this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
+        }
+        const ratio = Math.min(1, dt / 90);
+        const { sprite, name } = actor;
+        sprite.setPosition(
+          Phaser.Math.Linear(sprite.x, player.x, ratio),
+          Phaser.Math.Linear(sprite.y, player.y, ratio),
+        );
+        name.setPosition(sprite.x, sprite.y - 170);
+        name.setText(
+          (waved.get(session) ?? 0) > performance.now()
+            ? `${player.name} ✋`
+            : player.name,
+        );
+        sprite.setDepth(sprite.y);
+        name.setDepth(2000 + sprite.y);
+        const clip = this.manifest.clips[player.pose];
+        const frame = Math.floor((time * clip.fps) / 1000) % clip.frames;
+        sprite.setTexture(
+          this.variant(`${player.pose}_${player.direction}`, actor.colors),
+          frame,
+        );
+      }
+      for (const [session, actor] of actors)
+        if (!snapshot.has(session)) {
+          actor.sprite.destroy();
+          actor.name.destroy();
+          actors.delete(session);
+          onPresence(snapshot.size);
+        }
+    }
+  }
+
+  const parent = document.getElementById("game");
+  const game = new Phaser.Game({
+    type: Phaser.CANVAS,
+    parent,
+    width: parent.clientWidth,
+    height: Math.min(innerHeight * 0.58, 510),
+    pixelArt: true,
+    roundPixels: true,
+    backgroundColor: "#211e2b",
+    scale: { mode: Phaser.Scale.RESIZE },
+    scene: Plaza,
+    render: { antialias: false },
+  });
+  return {
+    move(dx, dy) {
+      touch = { dx, dy };
+    },
+    wave(session) {
+      waved.set(session, performance.now() + 2500);
+    },
+    destroy() {
+      waved.clear();
+      game.destroy(true);
+    },
+  };
+}
