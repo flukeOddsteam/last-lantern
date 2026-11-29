@@ -37,16 +37,21 @@
           <label>Name <input name="name" minlength="3" maxlength="20" required></label>
           <label>Race <select name="race"><option>Dracari</option><option>Human</option></select></label>
           <label>Class <select name="job"><option>Lanternguard</option><option>Emberweaver</option></select></label>
-          <label>Body <select name="body"><option>A</option><option>B</option></select></label>
-          <label>Hairstyle <select name="hairstyle" id="hairstyle"></select></label>
           <fieldset id="colors"><legend>Palette</legend></fieldset>
           <button>Create and enter</button>
         </form>
         <div><canvas id="preview" width="256" height="256" aria-label="Character palette preview"></canvas>
-          <p>Preview uses the approved Dracari Lanternguard sheet. Additional silhouettes are pending.</p></div>
+          <p>Preview updates with your race, class, and palette.</p></div>
       </div>
     </section>
     <p id="feedback" role="status" aria-live="polite"></p>
+    <dialog id="npc-dialog">
+      <div class="dialogue"><img id="npc-portrait" alt="" width="170" height="154">
+        <div><h2 id="npc-name"></h2><p id="npc-line"></p>
+          <button type="button" data-close="npc-dialog">Continue</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="settings-dialog">
       <form id="settings">
         <h2>Settings</h2>
@@ -80,7 +85,7 @@
           <button data-move="0,1" aria-label="Move down">↓</button>
           <button data-move="1,0" aria-label="Move right">→</button>
         </div>
-        <button id="wave">Wave</button><button id="sit">Sit</button><button id="leave">Leave Hearthhold</button>
+        <button id="talk">Talk</button><button id="wave">Wave</button><button id="sit">Sit</button><button id="leave">Leave Hearthhold</button>
       </div>
       <ul id="messages" aria-live="polite" aria-label="Chat history"></ul>
       <form id="chat">

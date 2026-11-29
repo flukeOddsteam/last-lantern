@@ -59,3 +59,116 @@ export function daylight(second: number) {
     return { phase: "dusk", darkness: (0.68 * (elapsed - 720)) / 60 } as const;
   return { phase: "night", darkness: 0.68 } as const;
 }
+
+export const ARTWORK = {
+  Human: {
+    Lanternguard: "human-lanternguard",
+    Emberweaver: "human-emberweaver",
+  },
+  Dracari: {
+    Lanternguard: "dracari-lanternguard",
+    Emberweaver: "dracari-emberweaver",
+  },
+} as const;
+
+export const TOWNSFOLK = [
+  [
+    "solenne",
+    "Elder Solenne",
+    758,
+    736,
+    "The flame has watched over Hearthhold longer than any of us. Its warmth is yours while you stay.",
+  ],
+  [
+    "brann",
+    "Brann",
+    1226,
+    728,
+    "A dull blade is an expensive mistake. Give me a moment to ready the forge.",
+  ],
+  [
+    "ivo",
+    "Ivo",
+    1320,
+    728,
+    "I am sorting the weapon racks. The good blades will be ready soon.",
+  ],
+  [
+    "maren",
+    "Maren",
+    1296,
+    609,
+    "Armor only works if it fits. The measuring bench will open soon.",
+  ],
+  [
+    "pip",
+    "Pip",
+    780,
+    1070,
+    "I have oil, string and everything in between. Come back when my stall opens!",
+  ],
+  [
+    "corvina",
+    "Lady Corvina",
+    926,
+    1100,
+    "A small flourish can make even the darkest evening memorable.",
+  ],
+  [
+    "otto",
+    "Banker Otto",
+    970,
+    1030,
+    "The vault has a place for every item. We are counting the last of the shelves.",
+  ],
+  [
+    "hale",
+    "Guild Registrar Hale",
+    415,
+    787,
+    "Please make sure the name of your guild fits on the form. The forms are nearly ready.",
+  ],
+  [
+    "seraphine",
+    "Job Master Seraphine",
+    518,
+    686,
+    "A path is chosen in deeds as much as in words.",
+  ],
+  [
+    "mimi",
+    "Mimi",
+    570,
+    460,
+    "You have a good eye for color. I'll have the dye table ready soon.",
+  ],
+  ["fern", "Granny Fern", 1055, 420, "Seeds need time, dear. So do people."],
+  [
+    "rook",
+    "Old Rook",
+    1160,
+    420,
+    "The biggest fish I ever caught was this long. A little longer, perhaps.",
+  ],
+  [
+    "basil",
+    "Chef Basil",
+    1005,
+    493,
+    "Something warm and a little spice will put you right.",
+  ],
+  [
+    "wren",
+    "Wren",
+    1210,
+    1031,
+    "Walk softly by the stables. Some of the birds are shy.",
+  ],
+  [
+    "garrick",
+    "Captain Garrick",
+    740,
+    1200,
+    "Keep your boots inside the palisade for now. We'll practice drills soon.",
+  ],
+] as const;

@@ -33,3 +33,6 @@ dialog{background:#211e2b;color:inherit;border:1px solid #665060;border-radius:8
 dialog::backdrop{background:#100d16a0}
 .toggle{display:flex;align-items:center;gap:8px}
 #world-time{display:block;color:#e6ad68;padding:0 0 8px}
+
+.dialogue{display:flex;align-items:center;gap:10px}
+.dialogue img{object-fit:contain;image-rendering:pixelated;max-width:40%;height:auto}

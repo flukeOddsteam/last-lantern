@@ -1,6 +1,6 @@
 import "./play.css";
 import { Client } from "@colyseus/sdk";
-import { PALETTE_SLOTS } from "@last-lantern/shared";
+import { ARTWORK, PALETTE_SLOTS } from "@last-lantern/shared";
 import { recolor } from "./palette.js";
 
 const $ = (id) => document.getElementById(id);
@@ -8,10 +8,8 @@ const api =
   import.meta.env.VITE_API_URL ||
   `${location.protocol}//${location.hostname}:${location.port === "4180" ? "27568" : "2567"}`;
 const client = new Client(api);
-const artRoot = new URL(
-  `${import.meta.env.BASE_URL}art/dracari-lanternguard/`,
-  location.href,
-);
+const artRoot = new URL(`${import.meta.env.BASE_URL}art/`, location.href);
+let previewRequest = 0;
 const hash = new URLSearchParams(location.hash.slice(1));
 const redux = "last-lantern.refresh";
 let accessToken;
@@ -213,6 +211,12 @@ async function enter(character) {
     room,
     onNearby: feedback,
     settings: () => settings,
+    onNpc: (name, line, id) => {
+      $("npc-name").textContent = name;
+      $("npc-line").textContent = line;
+      $("npc-portrait").src = new URL(`hearthhold/${id}-portrait.png`, artRoot);
+      $("npc-dialog").showModal();
+    },
     onPhase: setPhase,
     onPresence: (count) => {
       $("game").setAttribute("aria-label", `Hearthhold · ${count} online`);
@@ -279,6 +283,7 @@ $("leave").onclick = guarded(async () => {
   await leave();
   await roster();
 });
+$("talk").onclick = () => world?.talk();
 $("wave").onclick = () => room?.send("emote", "wave");
 $("sit").onclick = () => room?.send("emote", "sit");
 $("chat").elements.scope.onchange = () => {
@@ -352,8 +357,6 @@ const shadeLabels = {
   eyes: ["Amber", "Aqua", "Green", "Lavender"],
   outfit: ["Ember", "Rose", "Azure", "Lilac"],
 };
-for (let style = 0; style < 6; style++)
-  $("hairstyle").add(new Option(`Style ${style + 1}`, style));
 for (const role of PALETTE_SLOTS) {
   const label = document.createElement("label");
   label.textContent = role[0].toUpperCase() + role.slice(1);
@@ -367,8 +370,8 @@ for (const role of PALETTE_SLOTS) {
 }
 function appearance(form) {
   return {
-    body: form.body,
-    hairstyle: Number(form.hairstyle),
+    body: "A",
+    hairstyle: 0,
     ...Object.fromEntries(
       PALETTE_SLOTS.map((role) => [role, Number(form[role])]),
     ),
@@ -380,7 +383,10 @@ function drawPreview() {
   context.clearRect(0, 0, 256, 256);
   recolor(preview, context, appearance(fields($("create"))), ramp);
 }
-$("create").onchange = drawPreview;
+$("create").onchange = (event) => {
+  if (["race", "job"].includes(event.target.name)) void guarded(loadPreview)();
+  else drawPreview();
+};
 $("create").onsubmit = guarded(async (event) => {
   const selected = fields(event.currentTarget);
   const { character } = await request("characters", {
@@ -410,15 +416,23 @@ async function start() {
       show("entry");
     }
   }
+  await loadPreview();
+}
+
+async function loadPreview() {
+  const current = ++previewRequest;
+  const { race, job } = fields($("create"));
+  const folder = new URL(`${ARTWORK[race][job]}/`, artRoot);
   const [manifest, source] = await Promise.all([
-    fetch(new URL("sprite.json", artRoot)).then((result) => result.json()),
+    fetch(new URL("sprite.json", folder)).then((result) => result.json()),
     new Promise((resolve, reject) => {
       const image = new Image();
       image.onload = () => resolve(image);
       image.onerror = reject;
-      image.src = new URL("idle_down.png", artRoot).href;
+      image.src = new URL("idle_down.png", folder).href;
     }),
   ]);
+  if (current !== previewRequest) return;
   preview = document.createElement("canvas");
   preview.width = preview.height = 256;
   preview.getContext("2d").drawImage(source, 0, 0, 256, 256, 0, 0, 256, 256);

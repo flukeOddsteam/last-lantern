@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Slice Phase 1 whole-body palette art, NPCs, and district props."""
+import json
+import runpy
+from collections import Counter
+from pathlib import Path
+from statistics import median
+
+from PIL import Image
+
+from continuity import breathe
+
+ROOT = Path(__file__).resolve().parents[2]
+CONCEPTS = ROOT / "docs/art/hearthhold"
+ART = ROOT / "public/art"
+SLICER = runpy.run_path(str(Path(__file__).with_name("sheet-slicer")))
+FACING = ("down", "up", "right", "left")
+VARIANTS = ("human-lanternguard", "human-emberweaver", "dracari-emberweaver")
+PEOPLE = (
+    "solenne", "brann", "ivo", "maren", "pip", "corvina", "otto", "hale",
+    "seraphine", "mimi", "fern", "rook", "basil", "wren", "garrick", "notice",
+    "quest", "bounty", "board", "sign",
+)
+PROPS = ("forge", "market", "guild", "tailor", "farm", "stable", "gate", "circle", "palisade")
+
+
+def sheet(name, rows, columns):
+    with Image.open(CONCEPTS / f"{name}.png") as image:
+        return list(SLICER["grid"](image, rows, columns))
+
+
+def palette(poses):
+    pixels = [color[:3] for pose in poses for color in pose.get_flattened_data() if color[3]]
+    sample = Image.new("RGB", (len(pixels),1))
+    sample.putdata(pixels)
+    indexed = sample.quantize(112, method=Image.Quantize.MEDIANCUT)
+    ramp = indexed.getpalette()[:336]
+    return [tuple(ramp[i:i+3]) for i in range(0,336,3)]
+
+
+def tint(rgb, offsets):
+    return tuple(max(0,min(255,c+t)) for c,t in zip(rgb,offsets))
+
+
+def hex_code(rgb):
+    return "#%02x%02x%02x" % rgb
+
+
+def palette_roles(master):
+    # Sample each material near the torso or head in the calibrated front cel.
+    regions = {
+        "eyes":((105,100,147,123),(-50,20,44)),
+        "skin":((109,106,148,137),(-22,-24,-28)),
+        "hair":((103,65,152,103),(-21,9,39)),
+        "outfit":((111,147,145,196),(-40,10,28)),
+    }
+    result = {}
+    used = set()
+    for role,(box,offsets) in regions.items():
+        pixels = master.crop(box).get_flattened_data()
+        colors = Counter((r,g,b) for r,g,b,a in pixels if a and r > 40 and (r,g,b) not in used)
+        for color in list(colors):
+            r,g,b = color
+            if role == "skin" and (r < 148 or r-g>95 or g-b>76):
+                del colors[color]
+            if role == "eyes" and (r<90 or r-g<35 or r-b<52):
+                del colors[color]
+            if role == "hair" and r > 180:
+                del colors[color]
+        ramp = [color for color,_ in colors.most_common(8)]
+        used.update(ramp)
+        result[role] = {hex_code(color):hex_code(tint(color,offsets)) for color in ramp}
+    return result
+
+
+def variant(name):
+    poses = sheet(name,4,3)
+    colors = palette(poses)
+    ratio = 170 / median(pose.height for pose in poses[::3])
+    output = ART / name
+    output.mkdir(parents=True,exist_ok=True)
+    palette_file = output / "palette.hex"
+    palette_file.write_text("".join(f"{hex_code(color)}\n" for color in colors))
+    clips = {}
+    for index,view in enumerate(FACING):
+        base,step,rest = [SLICER["align"](pose,ratio,colors) for pose in poses[index*3:index*3+3]]
+        clips[view] = {
+            "idle":([breathe(base,n) for n in (0,1,2,1)],4),
+            "walk":([base,breathe(step,1),breathe(step,2),breathe(base,1),step,breathe(base,2)],9),
+            "sit":([rest,breathe(rest,1),breathe(rest,2)],3),
+        }
+    SLICER["export"](output,clips,palette_file)
+    manifest = output / "sprite.json"
+    metadata = json.loads(manifest.read_text())
+    metadata["paletteSwaps"] = palette_roles(clips["down"]["idle"][0][0])
+    manifest.write_text(json.dumps(metadata,indent=2)+"\n")
+
+
+def resize_to(pose, width, height):
+    ratio = min(width/pose.width,height/pose.height)
+    return pose.resize((round(pose.width*ratio),round(pose.height*ratio)),Image.Resampling.NEAREST)
+
+
+def scenery():
+    output = ART / "hearthhold"
+    output.mkdir(parents=True,exist_ok=True)
+    district = sheet("hearthhold-districts",3,3)
+    for name,pose in zip(PROPS,district,strict=True):
+        size = (235,183) if name != "palisade" else (134,100)
+        resize_to(pose,*size).save(output/f"{name}.png",optimize=True)
+    townsfolk=sheet("hearthhold-npcs",5,4)
+    for index,(name,pose) in enumerate(zip(PEOPLE,townsfolk,strict=True)):
+        image = resize_to(pose,168,150 if index < 15 else 88)
+        image.save(output/f"{name}.png",optimize=True)
+        if index < 15:
+            portrait = pose.crop((0,0,pose.width,round(pose.height*.65)))
+            resize_to(portrait,170,154).save(output/f"{name}-portrait.png",optimize=True)
+
+
+if __name__ == "__main__":
+    for name in VARIANTS:
+        variant(name)
+    scenery()

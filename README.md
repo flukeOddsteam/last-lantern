@@ -49,6 +49,6 @@ The API exposes `GET /health` and account endpoints under `/api/auth`. Account a
 
 Open **Play** from the art showcase. Register or continue as a guest, choose a character and palette, then use arrow keys, WASD, or touch controls. Join from a second browser context to test presence and map, world, or whisper chat. Position is saved automatically and on room exit.
 
-The online prototype uses the approved Dracari Lanternguard for its whole-body palette previews and in-world rendering. Race, class, body and style choices are saved. Their distinct silhouettes, the full Hearthhold buildings, and NPC portrait art are tracked in `PROGRESS.md`.
+The four race/class pairings each have their own whole-body sprites and material palette ramps. Creation previews the selected silhouette and palette. Choose **Talk** near a resident for portrait dialogue. Rebuild the supplemental figures, district props and portraits with `python3 tools/art/build-hearthhold`. Phase 1 acceptance is tracked in `PROGRESS.md`.
 
 The world uses a shared 20-minute clock and local light masks for Hearthhold's lantern, campfire, and the player. Settings persist per account. To enable the admin panel, configure a comma-separated `MODERATOR_EMAILS` allowlist on the server and verify the matching email address. The panel supports `/time`, `/announce`, and `/kick` and records successful operations in structured logs.

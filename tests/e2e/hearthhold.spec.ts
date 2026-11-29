@@ -22,7 +22,16 @@ test("register, create, move, see another player and chat in Hearthhold", async 
   );
   await page.getByRole("button", { name: "Create account" }).click();
   const { accessToken } = await (await account).json();
+  await page.locator("#create [name=race]").selectOption("Human");
+  await page.locator("#create [name=job]").selectOption("Emberweaver");
   await create(page, `Wick ${stamp}`);
+  await page.getByRole("button", { name: "Talk", exact: true }).click();
+  await expect(page.locator("#npc-name")).toHaveText("Elder Solenne");
+  await expect(page.locator("#npc-portrait")).toHaveAttribute(
+    "src",
+    /solenne-portrait/,
+  );
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
 
   const context = await browser.newContext();
   try {
