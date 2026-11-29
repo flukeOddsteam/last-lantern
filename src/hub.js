@@ -8,6 +8,7 @@ import {
   walkable,
 } from "@last-lantern/shared";
 import { hairTextures } from "./hairstyles.js";
+import { lightingLayer } from "./lighting.js";
 import { recolor } from "./palette.js";
 
 const artRoot = new URL(`${import.meta.env.BASE_URL}art/`, location.href);
@@ -33,7 +34,20 @@ const districtNotes = {
   gate: "Captain Garrick keeps watch over the road to Whisperwood.",
 };
 
-export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
+export function launchHub({
+  room,
+  onNearby,
+  onNpc,
+  onPresence,
+  onReady,
+  onLoading,
+  onPhase,
+  settings,
+}) {
+  let lighting;
+  let lastLight = 0;
+  let shownPhase;
+  let lastPresence = -1;
   let touch = { dx: 0, dy: 0 };
   let waved = new Map();
   const actors = new Map();
@@ -41,6 +55,8 @@ export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
 
   class Plaza extends Phaser.Scene {
     preload() {
+      this.load.on("progress", onLoading);
+
       this.load.image(
         "hair-styles",
         new URL("hearthhold/hair.png", artRoot).href,
@@ -100,6 +116,7 @@ export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
               : `whisperwood_${sample}`;
           this.add.image(x, y, "tiles", key);
         }
+      this.flames = [];
       for (const landmark of HEARTHHOLD.landmarks) {
         const prop =
           landmark.kind === "lantern"
@@ -118,6 +135,16 @@ export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
             )
             .setOrigin(0)
             .setDepth(landmark.y);
+          const prefix =
+            landmark.kind === "lantern" ? "lantern_3" : "campfire_0";
+          this.flames.push({
+            landmark,
+            prefix,
+            sprite: this.add
+              .image(0, 0, "tiles", `${prefix}_0_glow`)
+              .setOrigin(0)
+              .setDepth(landmark.y + 0.5),
+          });
         }
         if (!prop)
           this.add
@@ -210,9 +237,11 @@ export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
         HEARTHHOLD.rows * ART.tile,
       );
       this.cameras.main.setZoom(ART.zoom);
+      this.terrain = terrain;
       this.lastInput = "";
       this.lastSent = 0;
       this.cameras.main.centerOn(HEARTHHOLD.spawn.x, HEARTHHOLD.spawn.y);
+      lighting = lightingLayer(document.getElementById("game"));
       onReady();
     }
 
@@ -248,7 +277,11 @@ export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
         document.activeElement?.tagName,
       );
       const active = (a, b) =>
-        Number(!chatFocused && (this.keys[a].isDown || this.keys[b].isDown));
+        Number(
+          !chatFocused &&
+            ((settings().movement !== "arrows" && this.keys[a].isDown) ||
+              (settings().movement !== "wasd" && this.keys[b].isDown)),
+        );
       const dx = touch.dx || active("D", "RIGHT") - active("A", "LEFT");
       const dy = touch.dy || active("S", "DOWN") - active("W", "UP");
       const next = `${dx},${dy}`;
@@ -261,9 +294,37 @@ export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
         if (room.connection.isOpen) room.send("move", { dx, dy });
       }
 
+      for (const { landmark, prefix, sprite } of this.flames) {
+        const key = `${prefix}_${Math.floor(time / 130) % 6}_glow`;
+        const flame = this.terrain[key];
+        if (flame)
+          sprite
+            .setFrame(key)
+            .setPosition(
+              landmark.x - 64 + flame[5],
+              landmark.y - 111 + flame[6],
+            );
+      }
       const snapshot = room.state?.players;
       if (!snapshot) return;
+      if (time - lastLight >= 32) {
+        lastLight = time;
+        const nextPhase = lighting.draw(
+          this.cameras.main,
+          room.state.cycle ?? 120,
+          snapshot.get(room.sessionId),
+          settings().lighting,
+        );
+        if (nextPhase !== shownPhase) {
+          shownPhase = nextPhase;
+          onPhase(nextPhase);
+        }
+      }
+      let present = 0;
       for (const [session, player] of snapshot.entries()) {
+        if (!player.online) continue;
+        present++;
+
         let actor = actors.get(session);
         const colors = actor?.colors ?? JSON.parse(player.colors);
         const set = characterArtwork(player.race, player.job, colors.body);
@@ -283,7 +344,7 @@ export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
             .setOrigin(0.5, 1);
           actor = { sprite, name, colors };
           actors.set(session, actor);
-          onPresence(snapshot.size);
+
           if (session === room.sessionId)
             this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
         }
@@ -315,12 +376,15 @@ export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
         );
       }
       for (const [session, actor] of actors)
-        if (!snapshot.has(session)) {
+        if (!snapshot.get(session)?.online) {
           actor.sprite.destroy();
           actor.name.destroy();
           actors.delete(session);
-          onPresence(snapshot.size);
         }
+      if (present !== lastPresence) {
+        lastPresence = present;
+        onPresence(present);
+      }
     }
   }
 
@@ -361,6 +425,7 @@ export function launchHub({ room, onNearby, onNpc, onPresence, onReady }) {
     },
     destroy() {
       waved.clear();
+      lighting?.destroy();
       game.destroy(true);
     },
   };
