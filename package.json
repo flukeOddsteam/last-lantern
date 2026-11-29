@@ -1,0 +1,14 @@
+{
+  "name": "last-lantern-art-showcase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "art": "python3 tools/atlas-packer",
+    "check": "python3 tools/layer-check && python3 tools/palette-check && python3 tools/anim-check && python3 tools/size-check && python3 tools/combo-check"
+  },
+  "dependencies": {
+    "vite": "8.4.0"
+  }
+}

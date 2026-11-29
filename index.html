@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#15131c">
+    <title>Art Showcase · Last Lantern</title>
+    <link rel="icon" href="data:,">
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <a class="wordmark" href="./">LAST <span>LANTERN</span></a>
+        <span class="section-name" data-copy="section">Art direction</span>
+        <button id="locale" class="locale" type="button" lang="th">ไทย</button>
+      </header>
+      <main>
+        <section class="intro">
+          <div>
+            <p class="eyebrow" data-copy="phase">PHASE 0 · VISUAL REVIEW</p>
+            <h1 data-copy="title">The Lantern Plaza</h1>
+            <p class="summary" data-copy="summary">Hearthhold steel, Whisperwood shadows, and a flame that outlasted the sun.</p>
+          </div>
+          <fieldset class="lighting">
+            <legend data-copy="light">LIGHTING</legend>
+            <button type="button" id="day" data-copy="day" aria-pressed="true">☼ Day</button>
+            <button type="button" id="night" data-copy="night" aria-pressed="false">☾ Night</button>
+          </fieldset>
+        </section>
+        <section class="gallery" aria-label="Sprite review">
+          <div class="stage">
+            <canvas id="world" width="448" height="320" role="img" aria-label="Animated pixel art of Hearthhold and Whisperwood"></canvas>
+            <div class="caption">
+              <span id="location" data-copy="location">Hearthhold · Whisperwood border</span>
+              <output id="status" role="status">Loading…</output>
+            </div>
+          </div>
+          <aside>
+            <h2 data-copy="inspector">Inspect sprites</h2>
+            <label for="body" data-copy="body">Body</label>
+            <select id="body"><option value="A" data-copy="typeA">Type A</option><option value="B" data-copy="typeB">Type B</option><option value="Stonekin" data-copy="stonekin">Stonekin</option></select>
+            <label for="direction" data-copy="direction">Direction</label>
+            <select id="direction"><option value="down" data-copy="down">Front</option><option value="up" data-copy="up">Back</option><option value="right" data-copy="right">Right</option><option value="left" data-copy="left">Left</option></select>
+            <label for="clip" data-copy="animation">Animation</label>
+            <select id="clip"></select>
+            <label for="fx" data-copy="fx">Shared FX</label>
+            <select id="fx"></select>
+            <label for="lantern-stage" data-copy="lanternStage">Lantern stage</label>
+            <select id="lantern-stage">
+              <option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option>
+            </select>
+            <div class="toggles">
+              <label><input type="checkbox" id="outfit" checked> <span data-copy="outfit">Lanternguard outfit</span></label>
+              <label><input type="checkbox" id="dracari" checked> <span data-copy="dracari">Dracari layers</span></label>
+              <label><input type="checkbox" id="hair" checked> <span data-copy="hair">Sample hair</span></label>
+              <label><input type="checkbox" id="helmet"> <span data-copy="helmet">Helmet</span></label>
+              <label><input type="checkbox" id="crowd"> <span data-copy="crowd">40-character stress scene</span></label>
+            </div>
+            <div class="playback">
+              <button type="button" id="play" data-copy="pause">Pause</button>
+              <button type="button" id="step" data-copy="step">Next frame</button>
+            </div>
+          </aside>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/showcase.js"></script>
+  </body>
+</html>

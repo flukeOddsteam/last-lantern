@@ -1,17 +1,18 @@
 # PROGRESS
 
-## Current phase: Phase 0 — Art direction & base body (in progress)
+## Current phase · Phase 0 art direction and base body
 
-- ⬜ STYLE_BIBLE.md + palettes (a draft was made in a ChatGPT chat; re-create here)
-- ⬜ Base body Type A + B + Stonekin layer — full animation library (08 §3)
-- ⬜ Lanternguard outfit layered on base body
-- ⬜ Dracari horns, wings, tail + 1 sample hair
-- ⬜ Hearthhold + Whisperwood tile samples, Last Lantern, animated campfire
-- ⬜ Shared FX basics (08 §6.4)
-- ⬜ Tools: atlas-packer, layer-check, palette-check, anim-check, size-check, combo-check
-- ⬜ Art showcase page (day + night) actually rendering sprites
-- ⬜ PHASE_0_REPORT.md with sprite sheet PNGs in docs/art/
-- 🔒 STOP for owner visual approval
+- ✅ Style bible and palettes for Hearthhold, eight biomes, six classes and UI
+- ✅ Base bodies Type A and B and Stonekin, with 79 clips and four facings
+- ✅ Lanternguard outfit parts, sword, tower shield and full animation coverage
+- ✅ Dracari horns, wings and tail plus one sample hairstyle
+- ✅ Hearthhold and Whisperwood tile samples, six-stage Last Lantern and animated campfire
+- ✅ Phase 0 shared FX, including seven-element hit sparks and slash arcs, dust, and fire and holy circles
+- ✅ Atlas packer, layer check, palette check, animation check, size check and 200-combination review grid
+- ✅ Day/night art showcase with playback controls and landscape touch validation
+- ✅ [Phase 0 report](PHASE_0_REPORT.md), [sprite sheets](docs/art/) and [screenshots](docs/screenshots/)
+- 🔒 Owner visual approval pending
 
-## Next phases
-Phase 1 → Phase 2 after approval, then stop before Phase 3.
+## Next phase
+
+Begin Phase 1 after owner approval of Phase 0. Phase 2 follows Phase 1, with a stop before Phase 3.

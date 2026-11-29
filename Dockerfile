@@ -1,0 +1,13 @@
+# syntax=docker/dockerfile:1
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN --mount=type=secret,id=npm_ca \
+    if [ -r /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi && npm ci
+COPY index.html ./
+COPY src/ src/
+COPY public/ public/
+RUN npm run build
+
+FROM nginx:alpine
+COPY --from=build /app/dist /usr/share/nginx/html

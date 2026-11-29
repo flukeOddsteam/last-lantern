@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Pack palette-indexed sprite pixels with one-pixel padding and original offsets."""
+
+import json
+from hashlib import sha256
+
+from pixel_art import ART, PUBLIC, BODIES, DIRECTIONS, canvas, character, palette, resources
+from poses import CLIPS
+from PIL import Image, ImageDraw
+
+PAGE = 1024
+
+
+class Atlas:
+    def __init__(self, namespace):
+        self.namespace = namespace
+        self.pages = [canvas(PAGE)]
+        self.lookup = {}
+        self.x = self.y = 1
+        self.row = 0
+
+    def insert(self, image, group):
+        left, top, right, bottom = image.getbbox()
+        crop = image.crop((left, top, right, bottom))
+        w,h = crop.size
+        key = (group,w,h,sha256(crop.tobytes()).digest())
+        if key not in self.lookup:
+            if self.x+w+1 > PAGE:
+                self.x = 1
+                self.y += self.row
+                self.row = 0
+            if self.y+h+1 > PAGE:
+                self.pages.append(canvas(PAGE))
+                self.x = self.y = 1
+                self.row = 0
+            self.pages[-1].paste(crop,(self.x,self.y))
+            self.lookup[key] = [len(self.pages)-1,self.x,self.y,w,h]
+            self.x += w+2
+            self.row = max(self.row,h+2)
+        return [*self.lookup[key],left,top,group]
+
+    def save(self):
+        files = []
+        for i, page in enumerate(self.pages):
+            filename = f"{self.namespace}-{i+1:02}.png"
+            save_indexed(page,PUBLIC/filename)
+            files.append(filename)
+        return files
+
+
+def save_indexed(image, path):
+    swatches = sorted(color for _, color in image.getcolors(256))
+    indices = {color: i for i, color in enumerate(swatches)}
+    indexed = Image.frombytes("P", image.size, bytes(indices[color] for color in image.get_flattened_data()))
+    indexed.putpalette([channel for color in swatches for channel in color[:3]])
+    indexed.save(path, transparency=bytes(color[3] for color in swatches), optimize=True)
+
+
+def compose(layers, order, outfit=True, dracari=True, hair=True, helmet=False):
+    image = canvas()
+    visible = {"body","head","arm_l","arm_r"}
+    if outfit:
+        visible.update(("legs","shoes","torso","cape_front","glove_l","glove_r","sword","shield"))
+        visible.add("cape_split" if dracari else "cape_back")
+    if hair:
+        visible |= {"hair_front","hair_back"}
+    if dracari:
+        visible |= {"horns","tail","wing_near","wing_far"}
+    if helmet:
+        visible.add("helmet")
+    for part in order:
+        if part in visible:
+            image.alpha_composite(layers[part])
+    return image
+
+
+def contact_sheets():
+    for group in (*BODIES, "lanternguard"):
+        keys = [("idle",0),("walk",2),("slash_heavy",3),("bash",2),("cast_up",3),("sit",2)]
+        board = Image.new("RGB",(6*128,4*137),"#292332")
+        draw = ImageDraw.Draw(board)
+        for row,direction in enumerate(DIRECTIONS):
+            for col,(name,frame) in enumerate(keys):
+                layers,_,order = character("A" if group=="lanternguard" else group,direction,CLIPS[name][1][frame],name,frame)
+                sprite = compose(layers,order,outfit=group=="lanternguard",dracari=group=="lanternguard",hair=group=="lanternguard")
+                board.paste(sprite,(col*128,row*137),sprite)
+                draw.text((col*128+5,row*137+121),f"{direction} / {name}",fill="#fff1c7")
+        board.save(ART/f"{group.lower()}.png")
+
+
+def main():
+    ART.mkdir(parents=True,exist_ok=True)
+    PUBLIC.mkdir(parents=True,exist_ok=True)
+    for old in PUBLIC.glob("phase0-*.png"):
+        old.unlink()
+    characters = Atlas("phase0-characters")
+    scenery = Atlas("phase0-environment")
+    effects = Atlas("phase0-fx")
+    data = {"clips":{},"characters":{},"resources":{}}
+    for name,(count,_,fps) in CLIPS.items():
+        data["clips"][name] = {"frames":count,"fps":fps}
+    for body in BODIES:
+        data["characters"][body] = {}
+        for direction in DIRECTIONS:
+            clips = data["characters"][body][direction] = {}
+            for name,(_,keys,_) in CLIPS.items():
+                clips[name] = []
+                for frame,key in enumerate(keys):
+                    layers,anchors,order = character(body,direction,key,name,frame)
+                    parts = {part:characters.insert(layers[part],"characters") for part in order}
+                    clips[name].append({"parts":parts,"anchors":anchors})
+    for name,group,image in resources():
+        atlas = effects if group == "fx" else scenery
+        data["resources"][name] = atlas.insert(image,group)
+    data["pages"] = {"characters":characters.save(),"environment":scenery.save(),"fx":effects.save()}
+    (PUBLIC/"phase0.json").write_text(json.dumps(data,separators=(",",":"))+"\n")
+    contact_sheets()
+    for filename, groups in [("environment",{"hearthhold","whisperwood"}),("shared-fx",{"fx"})]:
+        items = [(name,image) for name, group,image in resources() if group in groups]
+        width = 12
+        board = Image.new("RGB",(width*108,((len(items)+width-1)//width)*110),"#292332")
+        draw = ImageDraw.Draw(board)
+        for i,(name,image) in enumerate(items):
+            x,y = i%width*108,i//width*110
+            crop = image.crop(image.getbbox())
+            board.paste(crop,(x+(108-crop.width)//2,y+76-crop.height),crop)
+            draw.text((x+3,y+79),name.replace("_"," "),fill="#fff1c7")
+        board.save(ART/f"{filename}.png")
+    print(f"Packed {len(CLIPS)} clips × {len(BODIES)} bodies × {len(DIRECTIONS)} directions, "
+          f"{len(data['resources'])} environment and FX frames.")
+
+
+if __name__ == "__main__":
+    main()

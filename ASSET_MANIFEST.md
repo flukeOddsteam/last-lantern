@@ -1,0 +1,12 @@
+# Asset manifest
+
+| Asset | Status | Review sheet | Runtime |
+|---|---|---|---|
+| Type A base | Ready for visual review | [PNG](docs/art/a.png) | [Character atlases](public/art/) |
+| Type B base | Ready for visual review | [PNG](docs/art/b.png) | [Character atlases](public/art/) |
+| Stonekin body and armor fit | Ready for visual review | [PNG](docs/art/stonekin.png) | [Character atlases](public/art/) |
+| Lanternguard steel and cloth layers, sword, left-hand tower shield, sample hairstyle and Dracari horns, wings and tail | Ready for visual review | [PNG](docs/art/lanternguard.png) | [Character atlases](public/art/) |
+| Hearthhold paving and grass, six-stage Last Lantern, campfire, Whisperwood ground, tree and glowcaps | Ready for visual review | [PNG](docs/art/environment.png) | [Environment atlas](public/art/phase0-environment-01.png) |
+| Elemental hit sparks, slash arcs, dust and fire/holy circles | Ready for visual review | [PNG](docs/art/shared-fx.png) | [FX atlas](public/art/phase0-fx-01.png) |
+| Sampled wardrobe combinations | Review output | [PNG](docs/art/combos.png) | |
+| Class combat audio | Planned for Phase 2 | | |
