@@ -2,6 +2,7 @@ import "./play.css";
 import { Client } from "@colyseus/sdk";
 import {
   HAIRSTYLES,
+  SKILLS,
   PALETTE_SLOTS,
   characterArtwork,
 } from "@last-lantern/shared";
@@ -228,6 +229,18 @@ async function enter(character) {
       ),
     );
     room.onMessage("emote", ({ session }) => world?.wave(session));
+    room.onMessage("combat", (event) => {
+      world?.combatEffect(event);
+      if (event.kind === "cooldown" && event.owner === room?.sessionId) {
+        const button = $("skills").children[event.slot - 1];
+        if (button) {
+          button.disabled = true;
+          setTimeout(() => {
+            button.disabled = false;
+          }, event.duration);
+        }
+      }
+    });
     room.onMessage("notice", (value) => {
       announce(value);
       chime();
@@ -242,9 +255,16 @@ async function enter(character) {
       void roster().catch(() => show("entry"));
     });
     show("world-panel");
+    showSkills(character.job);
     world = launchHub({
       room,
       onNearby: feedback,
+      onCombatState: (player, target) => {
+        $("combat-resources").textContent =
+          `HP ${player.hp}/${player.maxHp} · Stamina ${Math.floor(player.stamina)} · ${player.job === "Emberweaver" ? `Mana ${Math.floor(player.mana)} · Heat ${player.heat}` : `Resolve ${Math.floor(player.resolve)}`}`;
+        $("training-health").textContent =
+          `Training dummy · ${target.hp}/${target.maxHp}`;
+      },
       settings: () => settings,
       onNpc: (name, line, id) => {
         $("npc-name").textContent = name;
@@ -342,6 +362,40 @@ $("logout").onclick = guarded(async () => {
 $("leave").onclick = guarded(async () => {
   await leave();
   await roster();
+});
+function sendCombat(action) {
+  if (room?.connection.isOpen) room.send("combat", action);
+}
+function showSkills(job) {
+  $("skills").replaceChildren(
+    ...SKILLS[job].map((skill, i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `${i + 1} · ${text(skill.name, skill.thai)}`;
+      button.disabled = skill.id === "unbreakable";
+      button.onclick = () => sendCombat(i + 1);
+      return button;
+    }),
+  );
+}
+$("attack").onclick = () => sendCombat("basic");
+$("dodge").onclick = () => sendCombat("dodge");
+window.addEventListener("keydown", (event) => {
+  if (
+    !room ||
+    event.repeat ||
+    event.ctrlKey ||
+    event.metaKey ||
+    document.querySelector("dialog[open]") ||
+    ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)
+  )
+    return;
+  if (event.code === "Space") {
+    if (document.activeElement?.tagName === "BUTTON") return;
+    event.preventDefault();
+    sendCombat("dodge");
+  } else if (/^Digit[1-6]$/.test(event.code))
+    sendCombat(Number(event.code.at(-1)));
 });
 $("talk").onclick = () => world?.talk();
 $("wave").onclick = () => room?.send("emote", "wave");

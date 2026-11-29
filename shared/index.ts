@@ -207,3 +207,12 @@ export const HAIRSTYLES = [
   "Long curl",
   "Twin tufts",
 ] as const;
+export {
+  BALANCE,
+  SKILLS,
+  TRAINING,
+  FACING_VECTOR,
+  combatStats,
+  damage,
+} from "./combat.js";
+export type { Job, CombatFacing } from "./combat.js";

@@ -7,6 +7,7 @@ import {
   HEARTHHOLD_BUILDING_HEIGHT,
   isBuilding,
   TOWNSFOLK,
+  TRAINING,
   characterArtwork,
 } from "@last-lantern/shared";
 import { hairTextures } from "./hairstyles.js";
@@ -20,6 +21,30 @@ const artSets = Object.values(ARTWORK)
   .flatMap((art) => [art, `${art}-b`]);
 const facings = ["down", "up", "right", "left"];
 const poses = ["idle", "walk", "sit"];
+const combatPoses = [
+  "attack_1",
+  "attack_2",
+  "attack_3",
+  "cast",
+  "dodge",
+  "hit",
+  "death",
+];
+const effectColors = {
+  physical: 0xffdfaa,
+  slash: 0xffe8c7,
+  fire: 0xff7d33,
+  magic: 0xff7633,
+  burn: 0xff592d,
+  holy: 0xffdd86,
+  dust: 0xc4a68d,
+  hurt: 0xf98a92,
+  "spell-mark": 0xffb068,
+  "fire-wall": 0xff8139,
+  telegraph: 0xf04756,
+  overheat: 0xff421e,
+  defeated: 0xf5ca7b,
+};
 const boards = [
   ["quest", 579, 712],
   ["bounty", 675, 574],
@@ -42,6 +67,7 @@ export function launchHub({
   onNearby,
   onNpc,
   onPresence,
+  onCombatState,
   onReady,
   onLoading,
   onLoadError,
@@ -49,6 +75,8 @@ export function launchHub({
   settings,
 }) {
   let lighting;
+  let scene;
+  let lastCombatState = "";
   let lastLight = 0;
   let shownPhase;
   const held = new Set();
@@ -70,6 +98,10 @@ export function launchHub({
       this.load.on("loaderror", onLoadError);
 
       this.load.image(
+        "training-dummy",
+        new URL("hearthhold/training-dummy.png", artRoot).href,
+      );
+      this.load.image(
         "hair-styles",
         new URL("hearthhold/hair.png", artRoot).href,
       );
@@ -78,7 +110,9 @@ export function launchHub({
       for (const set of artSets) {
         const spriteRoot = new URL(`${set}/`, artRoot);
         this.load.json(set, new URL("sprite.json", spriteRoot).href);
-        for (const pose of poses)
+        for (const pose of set === "dracari-lanternguard"
+          ? [...poses, ...combatPoses]
+          : poses)
           for (const direction of facings) {
             const name = `${pose}_${direction}`;
             this.load.spritesheet(
@@ -108,6 +142,23 @@ export function launchHub({
     }
 
     create() {
+      scene = this;
+      this.dummy = this.add
+        .image(TRAINING.x, TRAINING.y, "training-dummy")
+        .setOrigin(0.5, 1)
+        .setDepth(TRAINING.y)
+        .setInteractive();
+      this.dummy.on("pointerup", () => room.send("combat", "basic"));
+      this.dummyLabel = this.add
+        .text(TRAINING.x, TRAINING.y + 8, TRAINING.name, {
+          color: "#f4d79f",
+          fontFamily: "system-ui",
+          fontSize: "13px",
+          stroke: "#181019",
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(2000);
       this.hairStyle = hairTextures(
         this.textures.get("hair-styles").getSourceImage(),
       );
@@ -117,7 +168,9 @@ export function launchHub({
         tiles.add(name, 0, ...rect.slice(1, 5));
       this.atlas = tiles.getSourceImage();
       paintHearthhold(this, this.atlas, terrain);
-      this.labels = [];
+      this.labels = [
+        { tag: this.dummyLabel, x: TRAINING.x, y: TRAINING.y + 8 },
+      ];
       this.flames = [];
       for (const landmark of HEARTHHOLD.landmarks) {
         const prop =
@@ -368,6 +421,30 @@ export function launchHub({
       }
       const snapshot = room.state?.players;
       if (!snapshot) return;
+      const target = room.state.target;
+      const local = snapshot.get(room.sessionId);
+      if (target) {
+        this.dummy
+          .setPosition(target.x, target.y)
+          .setDepth(target.y)
+          .setAlpha(target.hp ? 1 : 0.32);
+        this.labels[0].x = target.x;
+        this.labels[0].y = target.y + 8;
+        if (local) {
+          const status = [
+            local.hp,
+            Math.floor(local.stamina),
+            Math.floor(local.mana),
+            local.heat,
+            Math.floor(local.resolve),
+            target.hp,
+          ].join(":");
+          if (status !== lastCombatState) {
+            lastCombatState = status;
+            onCombatState(local, target);
+          }
+        }
+      }
       if (time - lastLight >= 32) {
         lastLight = time;
         const nextPhase = lighting.draw(
@@ -426,15 +503,28 @@ export function launchHub({
         );
         sprite.setDepth(sprite.y);
         name.setDepth(2000 + sprite.y);
-        const clip = manifest.clips[player.pose];
-        const frame = Math.floor((time * clip.fps) / 1000) % clip.frames;
+        const style = manifest.clips[player.pose] ? player.pose : "idle";
+        const clip = manifest.clips[style];
+        if (actor.pose !== player.pose) {
+          actor.pose = player.pose;
+          actor.poseAt = time;
+        }
+        const age = time - actor.poseAt;
+        const frame = combatPoses.includes(player.pose)
+          ? Math.min(clip.frames - 1, Math.floor((age * clip.fps) / 1000))
+          : Math.floor((time * clip.fps) / 1000) % clip.frames;
+        sprite.setAngle(
+          style !== player.pose
+            ? Math.sin(Math.min(1, age / 330) * Math.PI) * 8
+            : 0,
+        );
         sprite.setTexture(
           this.variant(
-            `${set}:${player.pose}_${player.direction}`,
+            `${set}:${style}_${player.direction}`,
             actor.colors,
             manifest,
             player.direction,
-            player.pose,
+            style,
           ),
           frame,
         );
@@ -467,6 +557,50 @@ export function launchHub({
     render: { antialias: false },
   });
   return {
+    combatEffect(event) {
+      if (!scene || event.kind === "cooldown") return;
+      const color = effectColors[event.kind] ?? effectColors.physical;
+      if (event.amount !== undefined) {
+        const number = scene.add
+          .text(event.x, event.y, `−${event.amount}`, {
+            color: `#${color.toString(16).padStart(6, "0")}`,
+            fontFamily: "system-ui",
+            fontStyle: "bold",
+            fontSize: "20px",
+            stroke: "#231728",
+            strokeThickness: 5,
+          })
+          .setOrigin(0.5)
+          .setDepth(5000);
+        scene.tweens.add({
+          targets: number,
+          y: event.y - 45,
+          alpha: 0,
+          duration: 620,
+          onComplete: () => number.destroy(),
+        });
+        return;
+      }
+      const marked = event.kind === "telegraph" || event.kind === "spell-mark";
+      const radius = event.radius ?? 30;
+      const ring = scene.add
+        .ellipse(
+          event.x,
+          event.y,
+          radius * 2,
+          marked ? radius * 1.25 : radius,
+          color,
+          marked ? 0.22 : 0.13,
+        )
+        .setStrokeStyle(marked ? 3 : 2, color)
+        .setDepth(marked ? 2 : 3500);
+      scene.tweens.add({
+        targets: ring,
+        alpha: 0,
+        duration: event.duration ?? 380,
+        onComplete: () => ring.destroy(),
+      });
+    },
     talk() {
       const local = room.state?.players?.get(room.sessionId);
       if (!local) return;

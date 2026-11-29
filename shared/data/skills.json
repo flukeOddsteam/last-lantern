@@ -1,0 +1,138 @@
+{
+  "Lanternguard": [
+    {
+      "id": "bash",
+      "name": "Shield Bash",
+      "thai": "กระแทกโล่",
+      "element": "physical",
+      "range": 2,
+      "power": 1.2,
+      "cooldown": 8000,
+      "mana": 0,
+      "resolve": 0
+    },
+    {
+      "id": "taunt",
+      "name": "Lantern Taunt",
+      "thai": "ยั่วยุแสงโคม",
+      "element": "holy",
+      "range": 5,
+      "power": 0,
+      "cooldown": 12000,
+      "mana": 0,
+      "resolve": 0
+    },
+    {
+      "id": "bulwark",
+      "name": "Bulwark",
+      "thai": "ป้อมปราการ",
+      "element": "holy",
+      "range": 0,
+      "power": 0,
+      "cooldown": 450,
+      "mana": 0,
+      "resolve": 0
+    },
+    {
+      "id": "cleave",
+      "name": "Ember Cleave",
+      "thai": "ฟันถ่านไฟ",
+      "element": "fire",
+      "range": 2,
+      "power": 1.6,
+      "cooldown": 350,
+      "mana": 0,
+      "resolve": 20
+    },
+    {
+      "id": "guardian",
+      "name": "Guardian Light",
+      "thai": "แสงผู้คุ้มครอง",
+      "element": "holy",
+      "range": 4,
+      "power": 0,
+      "cooldown": 25000,
+      "mana": 0,
+      "resolve": 0
+    },
+    {
+      "id": "unbreakable",
+      "name": "Unbreakable",
+      "thai": "ไม่มีวันแตกหัก",
+      "element": "physical",
+      "range": 0,
+      "power": 0,
+      "cooldown": 0,
+      "mana": 0,
+      "resolve": 0
+    }
+  ],
+  "Emberweaver": [
+    {
+      "id": "bolt",
+      "name": "Ember Bolt",
+      "thai": "กระสุนถ่าน",
+      "element": "fire",
+      "range": 6,
+      "power": 1.4,
+      "cooldown": 700,
+      "mana": 8,
+      "resolve": 0
+    },
+    {
+      "id": "ring",
+      "name": "Flame Ring",
+      "thai": "วงแหวนเปลว",
+      "element": "fire",
+      "range": 4,
+      "power": 1.25,
+      "cooldown": 10000,
+      "mana": 14,
+      "resolve": 0
+    },
+    {
+      "id": "wall",
+      "name": "Fire Wall",
+      "thai": "กำแพงไฟ",
+      "element": "fire",
+      "range": 6,
+      "power": 0.7,
+      "cooldown": 10000,
+      "mana": 16,
+      "resolve": 0
+    },
+    {
+      "id": "blink",
+      "name": "Blink",
+      "thai": "เคลื่อนวาบ",
+      "element": "fire",
+      "range": 5,
+      "power": 0,
+      "cooldown": 9000,
+      "mana": 10,
+      "resolve": 0
+    },
+    {
+      "id": "meteor",
+      "name": "Meteor Seed",
+      "thai": "เมล็ดอุกกาบาต",
+      "element": "fire",
+      "range": 6,
+      "power": 2.8,
+      "cooldown": 14000,
+      "mana": 24,
+      "resolve": 0
+    },
+    {
+      "id": "vent",
+      "name": "Vent Heat",
+      "thai": "ระบายความร้อน",
+      "element": "fire",
+      "range": 3,
+      "power": 0.6,
+      "cooldown": 5000,
+      "mana": 0,
+      "resolve": 0
+    }
+  ]
+}

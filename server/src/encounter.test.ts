@@ -1,0 +1,125 @@
+import { expect, test, vi } from "vitest";
+import { BALANCE, SKILLS, TRAINING, damage } from "@last-lantern/shared";
+import { PracticeEncounter } from "./encounter.js";
+
+type Fighter = Parameters<PracticeEncounter["join"]>[0];
+
+function practice(job: Fighter["job"]) {
+  const dummy = {
+    hp: BALANCE.combat.maxTrainingHp,
+    maxHp: BALANCE.combat.maxTrainingHp,
+    x: TRAINING.x,
+    y: TRAINING.y,
+    stunUntil: 0,
+    tauntedUntil: 0,
+  };
+  const fighter: Fighter = {
+    session: "tester",
+    job,
+    level: 1,
+    x: dummy.x - 85,
+    y: dummy.y,
+    direction: "right",
+    hp: 0,
+    maxHp: 0,
+    mana: 0,
+    maxMana: 0,
+    stamina: 0,
+    heat: 0,
+    resolve: 0,
+    shield: 0,
+    guarding: false,
+    pose: "idle",
+  };
+  const emit = vi.fn();
+  const encounter = new PracticeEncounter(
+    dummy,
+    {
+      once(delay, action) {
+        setTimeout(action, delay);
+      },
+      emit,
+      current: () => fighter,
+      players: () => [fighter],
+    },
+    () => 0.5,
+  );
+  encounter.join(fighter);
+  return { dummy, fighter, encounter, emit };
+}
+
+test("combat formula respects defense, bounded variance and minimum hit", () => {
+  expect(damage(100, 1.2, 100, 0.5)).toBe(60);
+  expect(damage(100, 1, 0, 0)).toBe(95);
+  expect(damage(100, 1, 0, 1)).toBe(105);
+  expect(damage(0, 1, 20, 0.5)).toBe(1);
+  for (const abilities of Object.values(SKILLS)) {
+    expect(abilities).toHaveLength(6);
+    expect(new Set(abilities.map((ability) => ability.id)).size).toBe(6);
+  }
+});
+
+test("Lanternguard repeats the combo only at an allowed cadence and blocks with Resolve", () => {
+  const { dummy, fighter, encounter } = practice("Lanternguard");
+  encounter.act(fighter, "basic", 1000);
+  const after = dummy.hp;
+  expect(after).toBeLessThan(dummy.maxHp);
+  expect(fighter.pose).toBe("attack_1");
+  encounter.act(fighter, "basic", 1100);
+  expect(dummy.hp).toBe(after);
+  encounter.act(fighter, "basic", 1450);
+  expect(fighter.pose).toBe("attack_2");
+  encounter.act(fighter, "basic", 1900);
+  expect(fighter.pose).toBe("attack_3");
+  fighter.resolve = 30;
+  encounter.act(fighter, 3, 2300);
+  expect(fighter.guarding).toBe(true);
+  encounter.act(fighter, 5, 2800);
+  expect(fighter.shield).toBe(Math.round(fighter.maxHp * 0.15));
+});
+
+test("Emberweaver spends mana, gains heat, and hits only after the meteor warning", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(1000);
+    const { dummy, fighter, encounter, emit } = practice("Emberweaver");
+    encounter.act(fighter, 1);
+    const after = dummy.hp;
+    expect(fighter.heat).toBe(10);
+    expect(fighter.mana).toBe(fighter.maxMana - 8);
+    encounter.act(fighter, 1, 1300);
+    expect(dummy.hp).toBe(after);
+    vi.setSystemTime(2000);
+    encounter.act(fighter, 5);
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "spell-mark" }),
+    );
+    vi.advanceTimersByTime(1199);
+    expect(dummy.hp).toBe(after);
+    vi.advanceTimersByTime(1);
+    expect(dummy.hp).toBeLessThan(after);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("dodge spends stamina and prevents a scheduled hit during the invulnerable window", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(2000);
+    const { fighter, encounter, emit } = practice("Lanternguard");
+    encounter.tick([fighter]);
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "telegraph" }),
+    );
+    vi.advanceTimersByTime(350);
+    encounter.act(fighter, "dodge");
+    expect(fighter.stamina).toBe(75);
+    vi.advanceTimersByTime(250);
+    expect(fighter.hp).toBe(fighter.maxHp);
+    encounter.tick([fighter], 2850);
+    expect(fighter.stamina).toBeGreaterThan(75);
+  } finally {
+    vi.useRealTimers();
+  }
+});
