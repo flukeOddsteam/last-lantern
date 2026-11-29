@@ -26,7 +26,7 @@ The Phase 0 showcase runs as a static Vite site. It renders layered, palette-ind
 
 Follow the dependency setup in [README.md](README.md), then run `npm run dev`. Select **Stonekin**, **Left**, and **Slash Heavy** to inspect sword and shield depth. Toggle **Dracari layers** to compare split and solid capes. Switch to **Night** and select a shared effect to inspect its readability.
 
-Run `npm run art`, `npm run check`, and `npm run build` to regenerate, validate and build the showcase.
+Run `npm run art`, `npm run check`, and `npm run build` to regenerate, validate and build the showcase. `docker compose up --build` serves the production build. The cloud build used its trusted CA bundle through the optional `npm_ca` build secret.
 
 ## Acceptance
 
@@ -36,11 +36,11 @@ Run `npm run art`, `npm run check`, and `npm run build` to regenerate, validate 
 | 2 | Showcase runs independently | Vite serves committed PNGs and frame metadata. |
 | 3 | Art consistency | Palette, layer, animation and size checks passed. The 200-combination grid is available for visual review. |
 | 4 | Multiplayer and reconnect | Phase 1. The crowd scene draws 40 local actor samples. |
-| 5 | Mobile landscape and performance | Emulated touch and layout passed in Chromium. Physical device FPS remains unmeasured. |
+| 5 | Mobile landscape and performance | Emulated touch and layout passed in Chromium. The 40-character scene measured 60 FPS during the headless cloud sample. Physical device FPS remains unmeasured. |
 | 6 | Balance and economy | Phase 2 and later. |
 | 7 | First-use comprehension | Inspector controls are labeled and usable with keyboard and touch. Owner review pending. |
 | 8 | Visual interaction | Switching to Night reveals the lantern’s warm pool of light beside the glowcaps. Frame stepping shows how shield and wings overlap during attacks. |
-| 9 | Build and validation | Art tools, production build and Chromium browser checks passed. Gameplay data and boss-fight evidence belong to later phases. |
+| 9 | Build and validation | Art tools, production build and Chromium checks against Vite and Docker passed with zero console errors. The production JS and CSS total 10.37 kB before compression, plus about 4.7 MiB of sprites and metadata. Gameplay data and boss-fight evidence belong to later phases. |
 | 10 | Known review limits | Pose keys and body-specific fits were authored in Python. Pixel, anchor and coverage checks run automatically. Silhouettes, transitions and overall art direction need owner judgment. |
 
-The renderer uses Canvas 2D and a static asset library for this phase. Shared art covers the Phase 0 subset in 06. Broader effects in 08 §6.4 and gameplay audio follow their gameplay phases. Lighting uses a darkness mask, local colored lights and emissive passes over one tileset set. The tree shadows are stylized, and automatic device sizing can resample the scene at fractional display widths.
+The renderer uses Canvas 2D and a static asset library for this phase. Shared art covers the Phase 0 subset in 06. Broader effects in 08 §6.4 and gameplay audio follow their gameplay phases. Lighting uses a darkness mask, local colored lights and emissive passes over shared day and night tiles. The tree shadows are stylized, and automatic device sizing can resample the scene at fractional display widths.
