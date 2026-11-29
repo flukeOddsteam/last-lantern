@@ -1,0 +1,41 @@
+{
+  "name": "@last-lantern/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "db:setup": "node tools/database.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@colyseus/core": "0.17.56",
+    "@colyseus/ws-transport": "0.17.13",
+    "@last-lantern/shared": "0.1.0",
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "bcryptjs": "3.0.3",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.5",
+    "jose": "6.2.18",
+    "nodemailer": "10.6.1",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@prisma/client-generator-ts": "7.10.1",
+    "@prisma/driver-adapter-utils": "7.10.1",
+    "@prisma/internals": "7.10.1",
+    "@prisma/schema-engine-wasm": "8.1.0-1.d1b3f377ca835d73fd50954a5e22128b9ebdd6b8",
+    "@types/express": "5.0.6",
+    "@types/node": "26.6.11",
+    "@types/nodemailer": "8.0.2",
+    "prisma": "7.10.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

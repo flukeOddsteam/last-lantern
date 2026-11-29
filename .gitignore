@@ -2,3 +2,11 @@ node_modules/
 dist/
 __pycache__/
 .venv/
+
+.env
+*.db
+*.db-journal
+playwright-report/
+test-results/
+/server/generated/
+/server/prisma/postgres.generated.prisma

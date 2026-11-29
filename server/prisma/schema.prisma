@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client"
+  output = "../generated"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Account {
+  id           String      @id @default(cuid())
+  email        String?     @unique
+  passwordHash String?
+  verifiedAt   DateTime?
+  createdAt    DateTime    @default(now())
+  characters   Character[]
+  sessions     Session[]
+  grants       EmailGrant[]
+  settings     Setting?
+}
+
+model Session {
+  id          String   @id @default(cuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  refreshHash String   @unique
+  expiresAt   DateTime
+  @@index([accountId])
+}
+
+model EmailGrant {
+  id        String   @id
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  kind      String
+  expiresAt DateTime
+  @@index([accountId, kind])
+}
+
+model Character {
+  id         String      @id @default(cuid())
+  accountId  String
+  account    Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  name       String      @unique
+  race       String
+  job        String
+  appearance Json
+  level      Int         @default(1)
+  experience Int         @default(0)
+  map        String      @default("hearthhold")
+  x          Int         @default(640)
+  y          Int         @default(480)
+  guildId    String?
+  guild      Guild?      @relation(fields: [guildId], references: [id], onDelete: SetNull)
+  inventory  Inventory[]
+  equipment  Equipment[]
+  quests     QuestState[]
+  skills     SkillState[]
+  @@index([accountId])
+}
+
+model Inventory {
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  slot        Int
+  itemId      String
+  quantity    Int
+  @@id([characterId, slot])
+}
+
+model Equipment {
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  slot        String
+  itemId      String
+  @@id([characterId, slot])
+}
+
+model QuestState {
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  questId     String
+  state       Json
+  @@id([characterId, questId])
+}
+
+model SkillState {
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  skillId     String
+  rank        Int
+  @@id([characterId, skillId])
+}
+
+model Guild {
+  id      String      @id @default(cuid())
+  name    String      @unique
+  members Character[]
+}
+
+model Setting {
+  accountId String  @id
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  data      Json
+}

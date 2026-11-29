@@ -5,3 +5,7 @@ dist
 docs
 tools
 assets
+server/.env
+server/generated
+server/node_modules
+server/prisma/*.db*

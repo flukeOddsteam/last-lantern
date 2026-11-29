@@ -36,3 +36,11 @@ tools/art/sheet-slicer docs/art/concepts/dracari_lanternguard_front.png /tmp/dra
 The slicer detects gutters around the specified grid, clears border-connected white pixels, and applies one nearest-neighbor scale to every cell. Pass `--scale` when several source sheets were rasterized at the same density and should share an exact scale.
 
 [Phase 0 report](PHASE_0_REPORT.md) · [Art override](docs/spec/09_ART_STYLE_OVERRIDE.md) · [Asset manifest](ASSET_MANIFEST.md)
+
+## Phase 1 account gateway
+
+Run `npm ci`, `npm run db:setup`, and `npm run dev` to run the Vite client and Colyseus HTTP/WebSocket host together. The default database is a SQLite file in `server/prisma/`. Copy `server/.env.example` to `server/.env` to configure another database or SMTP. Run `npm run db:setup` after switching between SQLite and PostgreSQL to generate a client for the active provider. Schema setup refuses destructive changes.
+
+`docker compose up --build` runs the client, API, and persistent PostgreSQL database with local development credentials. Use a private CA build secret named `npm_ca` for both builds where required by the network. For an external deployment set `NODE_ENV=production`, a stable `ACCESS_TOKEN_SECRET` of at least 32 bytes, and SMTP configuration. Development email links are printed in the server logs. The client account screens are part of the next slice.
+
+The API exposes `GET /health` and account endpoints under `/api/auth`. Account and refresh credentials are returned during login and guest creation. Refresh tokens rotate, and password resets invalidate existing sessions. `npm test` runs the HTTP integration suite. Run `npx playwright install chromium` and `npm run e2e` for the browser smoke test.
