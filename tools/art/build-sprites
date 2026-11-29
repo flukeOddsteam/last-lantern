@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Prepare the single-character visual review strips and animated previews."""
+import json
+from pathlib import Path
+import runpy
+from statistics import median
+
+from PIL import Image
+
+from continuity import LOOPS, clean_master, dodge_cycle, lantern_cast, locomotion, rear_reaction
+
+slicer = runpy.run_path(str(Path(__file__).with_name("sheet-slicer")))
+ROOT = Path(__file__).resolve().parents[2]
+CONCEPTS = ROOT / "docs/art/concepts"
+PREVIEWS = ROOT / "docs/art/previews"
+PALETTE = ROOT / "assets/palettes/dracari-lanternguard.hex"
+OUTPUT = ROOT / "public/art/dracari-lanternguard"
+DIRECTIONS = {"down":"front","up":"back","right":"side","left":"left"}
+
+# Each tuple holds playback FPS and zero-based source cells.
+CONCEPT_CLIPS = {
+    "idle":(4,{0:0,1:1,3:2}), "walk":(9,{0:3,2:4,4:5}), "run":(13,{}),
+    "dodge":(11,{0:6,2:7,4:8}), "attack_1":(10,{0:9,1:10}),
+    "attack_2":(10,{}), "attack_3":(10,{1:11}), "cast":(8,{}),
+    "hit":(8,{}), "death":(6,{}), "sit":(3,{0:12,1:13,2:14}),
+}
+COUNTS = dict(idle=4,walk=6,run=6,dodge=5,attack_1=4,attack_2=4,attack_3=4,
+              cast=6,hit=2,death=6,sit=3)
+
+# Additional sheets use the same 5×3 layout and document their cell map here.
+EXTENSION = {
+    "attack_1":[12,13],
+}
+ACTION = {
+    "attack_2":[0,1,2,3], "attack_3":[4,5],
+    "hit":[12,13], "death":[14,15,16,17,18,19],
+}
+
+
+def load(view, suffix="", rows=5, columns=3):
+    file = CONCEPTS / f"dracari_lanternguard_{view}{suffix}.png"
+    if not file.exists() or file.stat().st_size == 0:
+        return []
+    with Image.open(file) as image:
+        if view == "back" and not suffix:
+            # The corrected rear turnaround has two extra variants in every row.
+            poses = list(slicer["grid"](image,5,5))
+            return [poses[i] for i in (0,1,2,5,6,7,10,12,14,16,17,19,20,22,24)]
+        return list(slicer["grid"](image,rows,columns))
+
+
+def make_environment():
+    """Convert the original plaza sample tiles to native 64px source rectangles."""
+    art = OUTPUT.parent
+    legacy = json.loads((art/"phase0.json").read_text())
+    manifest = {"resources":{}}
+    with Image.open(art/legacy["pages"]["environment"][0]) as source:
+        atlas = Image.new("RGBA",(source.width,source.height+64))
+        atlas.paste(source,(0,0))
+        tile_column = 0
+        for key,rect in legacy["resources"].items():
+            if rect[-1] not in ("hearthhold","whisperwood"):
+                continue
+            _,x,y,w,h,ox,oy,group = rect
+            if key.startswith(("hearthhold_","whisperwood_")):
+                tile = source.crop((x,y,x+w,y+h)).resize((64,64),Image.Resampling.NEAREST)
+                x,y = tile_column*64, source.height
+                tile_column += 1
+                atlas.paste(tile,(x,y))
+                w=h=64
+            manifest["resources"][key] = [0,x,y,w,h,ox,oy,group]
+        atlas.save(art/"plaza-64.png",optimize=True)
+    (art/"plaza-64.json").write_text(json.dumps(manifest,separators=(",",":"))+"\n")
+
+
+def assemble(keys, supplemental, count):
+    combined = {}
+    next_pose = iter(supplemental)
+    missing = []
+    for i in range(count):
+        image = keys.get(i)
+        if image is None:
+            image = next(next_pose,None)
+        if image is None:
+            missing.append(i+1)
+        else:
+            combined[i] = image
+    return list(combined.values()),missing
+
+
+def prepare():
+    PREVIEWS.mkdir(parents=True,exist_ok=True)
+    sources = {view: load(view) for view in DIRECTIONS.values()}
+    if any(not frames for frames in sources.values()):
+        raise FileNotFoundError("Expected front, back, right and left concept files in docs/art/concepts")
+    extra = {view: load(view,"_motion") for view in DIRECTIONS.values()}
+    action = {view: load(view,"_combat",5,4) for view in DIRECTIONS.values()}
+    scaled = {}
+    pending = {}
+    for direction,view in DIRECTIONS.items():
+        poses = sources[view]
+        scale = 170 / median(pose.height for pose in poses[:3])
+        colors = slicer["swatches"](PALETTE)
+        for collection, indexes, upright in (
+            (extra[view],EXTENSION,[0,1,2,3]),
+            (action[view],ACTION,[0,3,5,6,7,8,9,10,11,12,13]),
+        ):
+            if collection:
+                # Normalize source rasterization once per sheet. Preserve the
+                # relative height and width of every pose in that sheet.
+                ratio = 170 / median(collection[i].height for i in upright)
+                for name,cells in indexes.items():
+                    scaled.setdefault(direction,{}).setdefault(name,[]).extend(
+                        slicer["align"](collection[i],ratio,colors) for i in cells)
+        master = clean_master(slicer["align"](poses[0],scale,colors),direction)
+        for name,(fps,cells) in CONCEPT_CLIPS.items():
+            if name in LOOPS:
+                scaled.setdefault(direction,{})[name] = (locomotion(master,direction,name),fps)
+                continue
+            if name == "dodge":
+                scaled[direction][name] = (dodge_cycle(master,direction),fps)
+                continue
+            if direction == "up" and name in ("hit","death"):
+                scaled[direction][name] = (rear_reaction(master,name),fps)
+                continue
+            if name == "cast":
+                scaled[direction][name] = (lantern_cast(master,direction),fps)
+                continue
+            supplemental = scaled.setdefault(direction,{}).get(name,[])
+            keyframes = {slot:slicer["align"](poses[i],scale,colors,lift=22 if i==7 else 0)
+                         for slot,i in cells.items()}
+            if name == "attack_3":
+                keyframes[0] = slicer["align"](poses[6],scale,colors)
+                if direction == "up" and supplemental:
+                    keyframes[1], keyframes[3] = supplemental[0], master
+                    supplemental = supplemental[1:]
+            frames,missing = assemble(keyframes,supplemental,COUNTS[name])
+            if missing:
+                pending.setdefault(direction,{})[name] = missing
+            if frames:
+                scaled[direction][name] = (frames,fps)
+    slicer["export"](OUTPUT,scaled,PALETTE,pending)
+    filename = OUTPUT/"sprite.json"
+    swaps = json.loads(Path(__file__).with_name("palette-swaps.json").read_text())
+    data = json.loads(filename.read_text())
+    data["paletteSwaps"] = swaps
+    data["sourceViews"] = DIRECTIONS
+    filename.write_text(json.dumps(data,indent=2)+"\n")
+    make_environment()
+    for direction, clips in scaled.items():
+        for name,(frames,fps) in clips.items():
+            suffix = "" if direction == "down" else f"_{direction}"
+            frames[0].save(PREVIEWS/f"{name}{suffix}.gif",save_all=True,append_images=frames[1:],
+                           duration=round(1000/fps),loop=0,disposal=2)
+
+
+if __name__ == "__main__":
+    prepare()

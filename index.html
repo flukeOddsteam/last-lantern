@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#15131c">
+    <title>Art Showcase · Last Lantern</title>
+    <link rel="icon" href="data:,">
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <a class="wordmark" href="./">LAST <span>LANTERN</span></a>
+        <span class="section-name" data-copy="section">Art direction</span>
+        <button id="locale" class="locale" type="button">EN</button>
+      </header>
+      <main>
+        <section class="intro">
+          <div>
+            <p class="eyebrow" data-copy="phase">PHASE 0 · VISUAL REVIEW</p>
+            <h1 data-copy="title">The Lantern Plaza</h1>
+            <p class="summary" data-copy="summary">Hearthhold steel, Whisperwood shadows, and a flame that outlasted the sun.</p>
+          </div>
+          <fieldset class="lighting">
+            <legend data-copy="light">LIGHTING</legend>
+            <button type="button" id="day" data-copy="day" aria-pressed="true">☼ Day</button>
+            <button type="button" id="night" data-copy="night" aria-pressed="false">☾ Night</button>
+          </fieldset>
+        </section>
+        <section class="gallery" aria-label="Sprite review">
+          <div class="stage">
+            <canvas id="world" width="704" height="384" role="img" aria-label="Animated pixel art of Hearthhold and Whisperwood"></canvas>
+            <div class="caption">
+              <span id="location" data-copy="location">Hearthhold · Whisperwood border</span>
+              <output id="status" role="status">Loading…</output>
+            </div>
+          </div>
+          <aside>
+            <h2 data-copy="actor">Dracari Lanternguard</h2>
+            <label for="direction" data-copy="facing">Facing</label>
+            <select id="direction">
+              <option value="down" data-copy="down">Front</option><option value="up" data-copy="up">Back</option>
+              <option value="right" data-copy="right">Right</option><option value="left" data-copy="left">Left</option>
+            </select>
+            <label for="clip" data-copy="animation">Animation</label>
+            <select id="clip"></select>
+            <fieldset class="toggles" id="palette">
+              <legend data-copy="palette">Palette swaps</legend>
+              <label><input type="checkbox" data-swap="hair"> <span data-copy="hair">Hair</span></label>
+              <label><input type="checkbox" data-swap="skin"> <span data-copy="skin">Skin</span></label>
+              <label><input type="checkbox" data-swap="eyes"> <span data-copy="eyes">Eyes</span></label>
+              <label><input type="checkbox" data-swap="outfit"> <span data-copy="outfit">Outfit</span></label>
+            </fieldset>
+            <div class="playback">
+              <button type="button" id="play">Pause</button>
+              <button type="button" id="step" data-copy="step">Next frame</button>
+            </div>
+          </aside>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/showcase.js"></script>
+  </body>
+</html>

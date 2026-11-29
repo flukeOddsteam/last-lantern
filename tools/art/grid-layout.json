@@ -1,0 +1,13 @@
+{
+  "rows": 5,
+  "columns": 3,
+  "standing": 0,
+  "clips": {
+    "idle": {"cells": [0, 1, 2], "fps": 4},
+    "walk": {"cells": [3, 4, 5], "fps": 9},
+    "dodge": {"cells": [6, 7, 8], "fps": 11, "groundOffsets": [0, 22, 0]},
+    "attack_1": {"cells": [9, 10], "fps": 10},
+    "attack_3": {"cells": [11], "fps": 10},
+    "sit": {"cells": [12, 13, 14], "fps": 3}
+  }
+}

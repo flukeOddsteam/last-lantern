@@ -6,3 +6,33 @@ Web-playable 2D action MMORPG (Phaser 3 + Colyseus), original game.
 1. Read every file in `docs/spec/` (00 → 08). `00_MAIN_PROMPT.md` is the entry point; `08_ART_ASSET_SPEC.md` wins on art, `05_SYSTEMS_FORMULAS_PIPELINE.md` wins on systems.
 2. Read `PROGRESS.md` and continue from where it left off.
 3. Follow the phase plan in `docs/spec/06_PHASE_PLAN_DETAILED.md`. Phase 0 ends with a STOP for owner visual approval.
+
+## Phase 0 art showcase
+
+The current review covers one high-detail Dracari Lanternguard. Use Node.js 24 and Python 3 with Pillow 13.
+
+```sh
+npm ci
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-art.txt
+npm run dev
+```
+
+Select an animation and facing in the inspector. Day and Night use the same whole-body sprite strips. Use **Pause** and **Next frame** to inspect poses, and the **Palette swaps** controls to compare material colors.
+
+- `npm run art` slices the concept grids and rebuilds the character strips, GIFs and 64 px plaza tiles.
+- `npm run check` validates output sizes, palette, alpha, anchors, facings, GIFs and required frame counts. Missing poses are reported by clip and frame index.
+- `npm run build` creates the static showcase. `docker compose up --build` serves it on port 4173. A network with a private CA can use the build secret `npm_ca` with a trusted PEM bundle.
+
+To slice an individual concept sheet into its keyed clips:
+
+```sh
+tools/art/sheet-slicer docs/art/concepts/dracari_lanternguard_front.png /tmp/dracari-front \
+  --direction down --layout tools/art/grid-layout.json \
+  --palette assets/palettes/dracari-lanternguard.hex
+```
+
+The slicer detects gutters around the specified grid, clears border-connected white pixels, and applies one nearest-neighbor scale to every cell. Pass `--scale` when several source sheets were rasterized at the same density and should share an exact scale.
+
+[Phase 0 report](PHASE_0_REPORT.md) · [Art override](docs/spec/09_ART_STYLE_OVERRIDE.md) · [Asset manifest](ASSET_MANIFEST.md)

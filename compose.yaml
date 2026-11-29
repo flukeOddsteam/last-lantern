@@ -1,0 +1,5 @@
+services:
+  showcase:
+    build: .
+    ports:
+      - "4173:80"

@@ -1,0 +1,14 @@
+{
+  "name": "last-lantern-art-showcase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "art": "python3 tools/art/build-sprites",
+    "check": "python3 tools/art/check-sprites"
+  },
+  "dependencies": {
+    "vite": "8.4.0"
+  }
+}
