@@ -20,6 +20,8 @@ Owner approved Phase 0. PR #1 merged into main at `9ce3d45`.
 - Part 3 · Shared 20-minute clock, personal lantern and Last Lantern dome, verified-moderator panel and slash commands, title and loading screens, persisted audio/graphics/keybind/language settings, and Thai/English chat filtering implemented.
 - Acceptance · Verified two-player movement and filtered chat, position saves, reconnect, duplicate sign-in replacement, touch entry, settings persistence, and night light masks. [Phase 1 report](PHASE_1_REPORT.md).
 
+- Visual follow-up · Full-window HUD, darker nights with emissive lights, blended terrain, larger buildings, and spaced NPCs.
+
 ## Next phase · Phase 2
 
 - Begin combat and the first biome after Phase 1. Stop before Phase 3.

@@ -171,6 +171,7 @@ function stash(session) {
   sessionStorage.setItem(refreshStorageKey, session.refreshToken);
 }
 function show(id) {
+  document.body.classList.toggle("in-world", id === "world-panel");
   for (const panel of ["entry", "characters", "world-panel"])
     $(panel).hidden = panel !== id;
   $("logout").hidden = id === "entry";

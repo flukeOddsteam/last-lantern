@@ -209,9 +209,14 @@ test("landscape touch client enters the hub with a native-resolution canvas", as
         return {
           width: canvas.width,
           layout: canvas.getBoundingClientRect().width,
+          viewport: window.innerWidth,
+          height: canvas.height,
+          viewportHeight: window.innerHeight,
         };
       });
     expect(viewport.width).toBe(Math.round(viewport.layout));
+    expect(viewport.width).toBe(viewport.viewport);
+    expect(viewport.height).toBe(viewport.viewportHeight);
     await page.getByRole("button", { name: "Talk", exact: true }).tap();
     await expect(page.locator("#npc-name")).toHaveText("Elder Solenne");
   } finally {

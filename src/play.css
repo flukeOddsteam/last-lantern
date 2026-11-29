@@ -43,3 +43,21 @@ dialog::backdrop{background:#100d16a0}
 .loading{position:fixed;inset:0;z-index:300;display:grid;place-content:center;text-align:center;background:#15131cf5}
 .loading progress{width:min(330px,76vw);accent-color:#e6ad68}
 #keybindings label{display:inline-grid;width:48%}
+
+.in-world{overflow:hidden}
+.in-world .top{position:fixed;inset:0 0 auto;max-width:none;z-index:3;background:linear-gradient(#17131deb,#17131d62);padding:10px 18px;border:0}
+.in-world #feedback{position:fixed;z-index:2;left:14px;top:90px;margin:0;padding:5px 9px;background:#17131dc9;border-radius:4px;pointer-events:none;max-width:calc(100vw - 28px)}
+.in-world #feedback:empty{display:none}
+#world-panel{position:fixed;inset:0}
+#world-panel #game{position:absolute;inset:0;border:0;max-height:none;overflow:hidden}
+#world-time{position:absolute;z-index:2;top:62px;left:14px;padding:5px 9px;border-radius:4px;background:#17131dd9}
+.world-hud{position:absolute;z-index:2;inset:auto 14px max(12px,env(safe-area-inset-bottom));max-width:540px;padding:4px 8px 8px;background:#17131dcc;border-radius:6px}
+.world-hud #messages{max-height:85px;background:#17131d9c}
+.world-actions{margin:3px 0 6px}
+@media(max-width:610px){
+  .in-world .top{gap:5px;padding:8px}
+  .in-world .top .brand{font-size:14px}
+  .in-world .top a:not(.brand){display:none}
+  .world-hud{inset-inline:6px}
+  .world-hud button,.in-world .top button{padding-inline:7px}
+}

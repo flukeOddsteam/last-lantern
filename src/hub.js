@@ -3,11 +3,14 @@ import {
   ART,
   ARTWORK,
   HEARTHHOLD,
+  HEARTHHOLD_TORCHES,
+  HEARTHHOLD_BUILDING_HEIGHT,
+  isBuilding,
   TOWNSFOLK,
   characterArtwork,
-  walkable,
 } from "@last-lantern/shared";
 import { hairTextures } from "./hairstyles.js";
+import { paintHearthhold } from "./hearthhold-ground.js";
 import { lightingLayer } from "./lighting.js";
 import { recolor } from "./palette.js";
 
@@ -18,10 +21,10 @@ const artSets = Object.values(ARTWORK)
 const facings = ["down", "up", "right", "left"];
 const poses = ["idle", "walk", "sit"];
 const boards = [
-  ["quest", 675, 680],
-  ["bounty", 727, 621],
-  ["notice", 908, 645],
-  ["board", 917, 1010],
+  ["quest", 579, 712],
+  ["bounty", 675, 574],
+  ["notice", 1005, 610],
+  ["board", 720, 1240],
 ];
 const districtNotes = {
   lantern: "The Last Lantern is Hearthhold’s heart. Stay near its light.",
@@ -112,19 +115,9 @@ export function launchHub({
       const tiles = this.textures.get("tiles");
       for (const [name, rect] of Object.entries(terrain))
         tiles.add(name, 0, ...rect.slice(1, 5));
-      for (let row = 0; row < HEARTHHOLD.rows; row++)
-        for (let col = 0; col < HEARTHHOLD.columns; col++) {
-          const x = col * ART.tile + ART.tile / 2;
-          const y = row * ART.tile + ART.tile / 2;
-          const core =
-            Math.abs(x - HEARTHHOLD.spawn.x) < 190 || Math.abs(y - 700) < 84;
-          const sample = (row * 11 + col * 7) % 4;
-          const key =
-            walkable(x, y) || core
-              ? `hearthhold_${core ? sample : 4 + (sample % 2)}`
-              : `whisperwood_${sample}`;
-          this.add.image(x, y, "tiles", key);
-        }
+      this.atlas = tiles.getSourceImage();
+      paintHearthhold(this, this.atlas, terrain);
+      this.labels = [];
       this.flames = [];
       for (const landmark of HEARTHHOLD.landmarks) {
         const prop =
@@ -135,40 +128,53 @@ export function launchHub({
               : undefined;
         if (terrain[prop]) {
           const frame = terrain[prop];
+          const scale = landmark.kind === "lantern" ? 2 : 1.7;
           this.add
             .image(
-              landmark.x - 64 + frame[5],
-              landmark.y - 111 + frame[6],
+              landmark.x + (frame[5] - 64) * scale,
+              landmark.y + (frame[6] - 111) * scale,
               "tiles",
               prop,
             )
             .setOrigin(0)
+            .setScale(scale)
             .setDepth(landmark.y);
           const prefix =
             landmark.kind === "lantern" ? "lantern_3" : "campfire_0";
           this.flames.push({
             landmark,
             prefix,
+            scale,
             sprite: this.add
               .image(0, 0, "tiles", `${prefix}_0_glow`)
               .setOrigin(0)
+              .setScale(scale)
               .setDepth(landmark.y + 0.5),
           });
         }
-        if (!prop)
-          this.add
+        if (!prop) {
+          const building = this.add
             .image(landmark.x, landmark.y, `town:${landmark.kind}`)
             .setOrigin(0.5, 1)
             .setDepth(landmark.y);
-        const text = landmark.name;
-        this.add
-          .text(landmark.x, landmark.y + 18, text, {
-            fontFamily: "system-ui",
-            fontSize: "13px",
-            color: "#f4e5ca",
-            backgroundColor: "#27212ddb",
-            padding: { x: 5, y: 3 },
-          })
+          const height = isBuilding(landmark.kind)
+            ? HEARTHHOLD_BUILDING_HEIGHT
+            : 92;
+          building.setDisplaySize(
+            Math.round((building.width * height) / building.height),
+            height,
+          );
+        }
+        const labelX = landmark.x + (landmark.kind === "lantern" ? 110 : 0);
+        const tag = this.add.text(labelX, landmark.y + 24, landmark.name, {
+          fontFamily: "system-ui",
+          fontSize: "13px",
+          color: "#f4e5ca",
+          backgroundColor: "#27212ddb",
+          padding: { x: 5, y: 3 },
+        });
+        this.labels.push({ tag, x: labelX, y: landmark.y + 24 });
+        tag
           .setOrigin(0.5)
           .setDepth(1800)
           .setInteractive()
@@ -189,12 +195,20 @@ export function launchHub({
             onNearby(districtNotes[landmark.kind] || landmark.name);
           });
       }
-      for (let index = 0; index < 32; index++) {
-        const angle = (index * Math.PI) / 16;
-        const x = Math.round(832 + 748 * Math.cos(angle));
-        const y = Math.round(704 + 618 * Math.sin(angle));
-        if (Math.abs(x - 832) < 75 && y > 1200) continue;
+      const ringX = (HEARTHHOLD.columns * ART.tile) / 2;
+      const ringY = (HEARTHHOLD.rows * ART.tile) / 2;
+      for (let i = 0; i < 68; i++) {
+        const angle = (i * 2 * Math.PI) / 68;
+        const x = Math.round(ringX + (ringX - 85) * Math.cos(angle));
+        const y = Math.round(ringY + (ringY - 85) * Math.sin(angle));
+        if (Math.abs(x - 980) < 130 && y > 1800) continue;
         this.add.image(x, y, "town:palisade").setOrigin(0.5, 1).setDepth(y);
+      }
+      for (const { x, y } of HEARTHHOLD_TORCHES) {
+        const post = this.add.graphics({ x, y }).setDepth(y);
+        post.fillStyle(0x251815).fillRect(-4, -66, 8, 66);
+        post.fillStyle(0x76503a).fillRect(-2, -64, 3, 60);
+        post.fillStyle(0x423041).fillRect(-7, -68, 14, 7);
       }
       for (const [id, x, y] of boards) {
         this.add.image(x, y, `town:${id}`).setOrigin(0.5, 1).setDepth(y);
@@ -224,6 +238,7 @@ export function launchHub({
           .setOrigin(0.5, 0)
           .setDepth(1900)
           .setInteractive();
+        this.labels.push({ tag, x, y: y + 7 });
         const interact = () => {
           const local = room.state?.players?.get(room.sessionId);
           if (
@@ -252,6 +267,38 @@ export function launchHub({
       this.cameras.main.centerOn(HEARTHHOLD.spawn.x, HEARTHHOLD.spawn.y);
       lighting = lightingLayer(document.getElementById("game"));
       onReady();
+    }
+
+    placeLabels(players) {
+      const camera = this.cameras.main;
+      const placed = [];
+      for (const { tag, x, y } of [...players, ...this.labels]) {
+        let visible = false;
+        for (const offset of [0, 20, -20, 40, -40]) {
+          const yy = y + offset;
+          const box = new Phaser.Geom.Rectangle(
+            x - tag.width / 2 - 4,
+            yy - tag.height * tag.originY - 2,
+            tag.width + 8,
+            tag.height + 5,
+          );
+          if (
+            box.right < camera.scrollX ||
+            box.left > camera.scrollX + camera.width ||
+            box.bottom < camera.scrollY ||
+            box.top > camera.scrollY + camera.height ||
+            placed.some((other) =>
+              Phaser.Geom.Intersects.RectangleToRectangle(other, box),
+            )
+          )
+            continue;
+          tag.setPosition(x, yy);
+          placed.push(box);
+          visible = true;
+          break;
+        }
+        tag.setVisible(visible);
+      }
     }
 
     variant(base, colors, manifest, direction, pose) {
@@ -309,16 +356,15 @@ export function launchHub({
         if (room.connection.isOpen) room.send("move", { dx, dy });
       }
 
-      for (const { landmark, prefix, sprite } of this.flames) {
+      const emissives = [];
+      for (const { landmark, prefix, sprite, scale } of this.flames) {
         const key = `${prefix}_${Math.floor(time / 130) % 6}_glow`;
-        const flame = this.terrain[key];
-        if (flame)
-          sprite
-            .setFrame(key)
-            .setPosition(
-              landmark.x - 64 + flame[5],
-              landmark.y - 111 + flame[6],
-            );
+        const rect = this.terrain[key];
+        if (!rect) continue;
+        const x = landmark.x + (rect[5] - 64) * scale;
+        const y = landmark.y + (rect[6] - 111) * scale;
+        sprite.setFrame(key).setPosition(x, y);
+        emissives.push({ atlas: this.atlas, rect, x, y, scale });
       }
       const snapshot = room.state?.players;
       if (!snapshot) return;
@@ -329,6 +375,8 @@ export function launchHub({
           room.state.cycle ?? 120,
           snapshot.get(room.sessionId),
           settings().lighting,
+          emissives,
+          Math.floor(time / 130) % 3,
         );
         if (nextPhase !== shownPhase) {
           shownPhase = nextPhase;
@@ -336,6 +384,7 @@ export function launchHub({
         }
       }
       let present = 0;
+      const playerLabels = [];
       for (const [session, player] of snapshot.entries()) {
         if (!player.online) continue;
         present++;
@@ -369,7 +418,7 @@ export function launchHub({
           Phaser.Math.Linear(sprite.x, player.x, ratio),
           Phaser.Math.Linear(sprite.y, player.y, ratio),
         );
-        name.setPosition(sprite.x, sprite.y - 170);
+        playerLabels.push({ tag: name, x: sprite.x, y: sprite.y - 170 });
         name.setText(
           (waved.get(session) ?? 0) > performance.now()
             ? `${player.name} ✋`
@@ -396,6 +445,7 @@ export function launchHub({
           actor.name.destroy();
           actors.delete(session);
         }
+      this.placeLabels(playerLabels);
       if (present !== lastPresence) {
         lastPresence = present;
         onPresence(present);
@@ -408,7 +458,7 @@ export function launchHub({
     type: Phaser.CANVAS,
     parent,
     width: parent.clientWidth,
-    height: Math.min(innerHeight * 0.58, 510),
+    height: parent.clientHeight,
     pixelArt: true,
     roundPixels: true,
     backgroundColor: "#211e2b",

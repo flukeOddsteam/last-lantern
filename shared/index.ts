@@ -9,22 +9,37 @@ export const CLASSES = ["Lanternguard", "Emberweaver"] as const;
 export const PALETTE_SLOTS = ["hair", "skin", "eyes", "outfit"] as const;
 
 export const HEARTHHOLD = {
-  columns: 26,
-  rows: 22,
+  columns: 40,
+  rows: 34,
   spawn: { x: 832, y: 768 },
   landmarks: [
     { name: "Lantern Plaza", x: 832, y: 650, kind: "lantern" },
-    { name: "Campfire", x: 948, y: 736, kind: "campfire" },
-    { name: "Forge Row", x: 1248, y: 672, kind: "forge" },
-    { name: "Market Lane", x: 860, y: 1060, kind: "market" },
-    { name: "Guild Row", x: 448, y: 726, kind: "guild" },
-    { name: "Tailor & Wardrobe", x: 510, y: 419, kind: "tailor" },
-    { name: "Farmstead", x: 1090, y: 370, kind: "farm" },
-    { name: "Stables", x: 1150, y: 992, kind: "stable" },
-    { name: "Watchtower & Gate", x: 832, y: 1230, kind: "gate" },
-    { name: "Teleport Lantern Circle", x: 800, y: 390, kind: "circle" },
+    { name: "Campfire", x: 1040, y: 780, kind: "campfire" },
+    { name: "Forge Row", x: 1450, y: 930, kind: "forge" },
+    { name: "Market Lane", x: 930, y: 1330, kind: "market" },
+    { name: "Guild Row", x: 400, y: 930, kind: "guild" },
+    { name: "Tailor & Wardrobe", x: 560, y: 425, kind: "tailor" },
+    { name: "Farmstead", x: 1470, y: 435, kind: "farm" },
+    { name: "Stables", x: 1930, y: 1325, kind: "stable" },
+    { name: "Watchtower & Gate", x: 980, y: 1920, kind: "gate" },
+    { name: "Teleport Lantern Circle", x: 994, y: 355, kind: "circle" },
   ],
 } as const;
+
+export const HEARTHHOLD_TORCHES = [
+  { x: 560, y: 780 },
+  { x: 1200, y: 790 },
+  { x: 960, y: 1110 },
+  { x: 690, y: 1290 },
+  { x: 1670, y: 1370 },
+  { x: 1080, y: 1770 },
+] as const;
+
+export const HEARTHHOLD_BUILDING_HEIGHT = 288;
+
+export function isBuilding(kind: string) {
+  return kind !== "lantern" && kind !== "campfire" && kind !== "circle";
+}
 
 export function walkable(x: number, y: number) {
   const centerX = (ART.tile * HEARTHHOLD.columns) / 2;
@@ -35,8 +50,10 @@ export function walkable(x: number, y: number) {
     1;
   return (
     within &&
-    HEARTHHOLD.landmarks.every(
-      (item) => Math.abs(item.x - x) > 30 || Math.abs(item.y - y) > 25,
+    HEARTHHOLD.landmarks.every((item) =>
+      isBuilding(item.kind)
+        ? Math.abs(item.x - x) > 106 || y < item.y - 126 || y > item.y + 13
+        : Math.abs(item.x - x) > 30 || Math.abs(item.y - y) > 25,
     )
   );
 }
@@ -53,11 +70,11 @@ export const PHASE_START: Record<LightPhase, number> = {
 export function daylight(second: number) {
   const elapsed = ((second % CYCLE_SECONDS) + CYCLE_SECONDS) % CYCLE_SECONDS;
   if (elapsed < PHASE_START.day)
-    return { phase: "dawn", darkness: 0.68 * (1 - elapsed / 60) } as const;
+    return { phase: "dawn", darkness: 0.94 * (1 - elapsed / 60) } as const;
   if (elapsed < PHASE_START.dusk) return { phase: "day", darkness: 0 } as const;
   if (elapsed < PHASE_START.night)
-    return { phase: "dusk", darkness: (0.68 * (elapsed - 720)) / 60 } as const;
-  return { phase: "night", darkness: 0.68 } as const;
+    return { phase: "dusk", darkness: (0.94 * (elapsed - 720)) / 60 } as const;
+  return { phase: "night", darkness: 0.94 } as const;
 }
 
 export const ARTWORK = {
@@ -75,100 +92,100 @@ export const TOWNSFOLK = [
   [
     "solenne",
     "Elder Solenne",
-    758,
-    736,
+    708,
+    782,
     "The flame has watched over Hearthhold longer than any of us. Its warmth is yours while you stay.",
   ],
   [
     "brann",
     "Brann",
-    1226,
-    728,
+    1290,
+    1130,
     "A dull blade is an expensive mistake. Give me a moment to ready the forge.",
   ],
   [
     "ivo",
     "Ivo",
-    1320,
-    728,
+    1450,
+    1130,
     "I am sorting the weapon racks. The good blades will be ready soon.",
   ],
   [
     "maren",
     "Maren",
-    1296,
-    609,
+    1620,
+    1130,
     "Armor only works if it fits. The measuring bench will open soon.",
   ],
   [
     "pip",
     "Pip",
-    780,
-    1070,
+    750,
+    1515,
     "I have oil, string and everything in between. Come back when my stall opens!",
   ],
   [
     "corvina",
     "Lady Corvina",
-    926,
-    1100,
+    930,
+    1515,
     "A small flourish can make even the darkest evening memorable.",
   ],
   [
     "otto",
     "Banker Otto",
-    970,
-    1030,
+    1110,
+    1515,
     "The vault has a place for every item. We are counting the last of the shelves.",
   ],
   [
     "hale",
     "Guild Registrar Hale",
-    415,
-    787,
+    280,
+    1120,
     "Please make sure the name of your guild fits on the form. The forms are nearly ready.",
   ],
   [
     "seraphine",
     "Job Master Seraphine",
-    518,
-    686,
+    480,
+    1120,
     "A path is chosen in deeds as much as in words.",
   ],
   [
     "mimi",
     "Mimi",
-    570,
-    460,
+    525,
+    615,
     "You have a good eye for color. I'll have the dye table ready soon.",
   ],
-  ["fern", "Granny Fern", 1055, 420, "Seeds need time, dear. So do people."],
+  ["fern", "Granny Fern", 1290, 630, "Seeds need time, dear. So do people."],
   [
     "rook",
     "Old Rook",
-    1160,
-    420,
+    1470,
+    630,
     "The biggest fish I ever caught was this long. A little longer, perhaps.",
   ],
   [
     "basil",
     "Chef Basil",
-    1005,
-    493,
+    1650,
+    630,
     "Something warm and a little spice will put you right.",
   ],
   [
     "wren",
     "Wren",
-    1210,
-    1031,
+    1940,
+    1530,
     "Walk softly by the stables. Some of the birds are shy.",
   ],
   [
     "garrick",
     "Captain Garrick",
-    740,
-    1200,
+    1235,
+    1870,
     "Keep your boots inside the palisade for now. We'll practice drills soon.",
   ],
 ] as const;

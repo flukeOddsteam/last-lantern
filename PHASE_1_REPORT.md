@@ -18,3 +18,7 @@ Phase 1 delivers the account gateway, playable Hearthhold, and world operations.
 | Known limits | The Thai and English filter uses a curated word list and may mask literal uses of Thai terms. The admin allowlist requires verified email. Language settings cover the main controls and NPC dialogue. |
 
 The server shares a 20-minute clock through room state. At night the personal light follows the local player and the Last Lantern illuminates the plaza. The moderator panel lists online players and accepts `/time`, `/announce`, and `/kick`. Moderators can also enter these commands in the chat box.
+
+## Hearthhold visual follow-up
+
+The playable canvas fills the viewport at 1× with an overlaid HUD. Houses stand 288 px high. Grass, dirt paths, and plaza stone use neighboring material samples along curved edges. Districts and residents have separate visual footprints, with collision-aware name label placement. At night a 94% darkness layer is cut into soft pools by the personal lantern, Last Lantern, campfire, and torches. Flames are drawn over the darkness.
