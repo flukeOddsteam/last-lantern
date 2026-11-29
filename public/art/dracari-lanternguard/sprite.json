@@ -8,54 +8,6 @@
   "zoom": 1,
   "palette": "dracari-lanternguard.hex",
   "clips": {
-    "idle": {
-      "frames": 4,
-      "fps": 4,
-      "directions": {
-        "down": "idle_down.png",
-        "up": "idle_up.png",
-        "right": "idle_right.png",
-        "left": "idle_left.png"
-      },
-      "directionFrames": {
-        "down": 4,
-        "up": 4,
-        "right": 4,
-        "left": 4
-      }
-    },
-    "walk": {
-      "frames": 6,
-      "fps": 9,
-      "directions": {
-        "down": "walk_down.png",
-        "up": "walk_up.png",
-        "right": "walk_right.png",
-        "left": "walk_left.png"
-      },
-      "directionFrames": {
-        "down": 6,
-        "up": 6,
-        "right": 6,
-        "left": 6
-      }
-    },
-    "dodge": {
-      "frames": 5,
-      "fps": 11,
-      "directions": {
-        "down": "dodge_down.png",
-        "up": "dodge_up.png",
-        "right": "dodge_right.png",
-        "left": "dodge_left.png"
-      },
-      "directionFrames": {
-        "down": 5,
-        "up": 5,
-        "right": 5,
-        "left": 5
-      }
-    },
     "attack_1": {
       "frames": 4,
       "fps": 10,
@@ -104,22 +56,6 @@
         "left": 4
       }
     },
-    "cast": {
-      "frames": 6,
-      "fps": 8,
-      "directions": {
-        "down": "cast_down.png",
-        "up": "cast_up.png",
-        "right": "cast_right.png",
-        "left": "cast_left.png"
-      },
-      "directionFrames": {
-        "down": 6,
-        "up": 6,
-        "right": 6,
-        "left": 6
-      }
-    },
     "hit": {
       "frames": 2,
       "fps": 8,
@@ -152,6 +88,38 @@
         "left": 6
       }
     },
+    "idle": {
+      "frames": 4,
+      "fps": 4,
+      "directions": {
+        "down": "idle_down.png",
+        "up": "idle_up.png",
+        "right": "idle_right.png",
+        "left": "idle_left.png"
+      },
+      "directionFrames": {
+        "down": 4,
+        "up": 4,
+        "right": 4,
+        "left": 4
+      }
+    },
+    "walk": {
+      "frames": 6,
+      "fps": 9,
+      "directions": {
+        "down": "walk_down.png",
+        "up": "walk_up.png",
+        "right": "walk_right.png",
+        "left": "walk_left.png"
+      },
+      "directionFrames": {
+        "down": 6,
+        "up": 6,
+        "right": 6,
+        "left": 6
+      }
+    },
     "run": {
       "frames": 6,
       "fps": 13,
@@ -160,6 +128,38 @@
         "up": "run_up.png",
         "right": "run_right.png",
         "left": "run_left.png"
+      },
+      "directionFrames": {
+        "down": 6,
+        "up": 6,
+        "right": 6,
+        "left": 6
+      }
+    },
+    "dodge": {
+      "frames": 5,
+      "fps": 11,
+      "directions": {
+        "down": "dodge_down.png",
+        "up": "dodge_up.png",
+        "right": "dodge_right.png",
+        "left": "dodge_left.png"
+      },
+      "directionFrames": {
+        "down": 5,
+        "up": 5,
+        "right": 5,
+        "left": 5
+      }
+    },
+    "cast": {
+      "frames": 6,
+      "fps": 8,
+      "directions": {
+        "down": "cast_down.png",
+        "up": "cast_up.png",
+        "right": "cast_right.png",
+        "left": "cast_left.png"
       },
       "directionFrames": {
         "down": 6,
@@ -211,5 +211,11 @@
       "#b74430": "#883959",
       "#9e3d30": "#6e2b4a"
     }
+  },
+  "sourceViews": {
+    "down": "front",
+    "up": "back",
+    "right": "side",
+    "left": "left"
   }
 }

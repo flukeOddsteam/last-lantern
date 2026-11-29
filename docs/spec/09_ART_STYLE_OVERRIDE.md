@@ -15,7 +15,7 @@ Use one pixel density across the scene, with nearest-neighbor sampling. Keep the
 
 Draw glossy anime eyes, a dark colored outline, and soft cel shading in readable pixel clusters. Use the original Dracari Lanternguard design as this direction's first review asset. Keep armor shapes, face, horns, tail, wings, palette and equipment consistent throughout a move-set.
 
-Export whole-body animation strips per class and outfit rather than assembling clothes as separate layers. Customization uses material palette swaps for hair, skin, eyes and outfit colors. Keep the default look as the review reference. Draw front, back and right. Left may mirror right during this review, which reverses shield and sword handedness. Preserve distinct left-facing art for production when handedness matters.
+Export whole-body animation strips per class and outfit rather than assembling clothes as separate layers. Customization uses material palette swaps for hair, skin, eyes and outfit colors. Keep the default look as the review reference. Draw front, back, right, and an independent left view for shield users. The sword stays in the character’s right hand and the lantern shield in her left, including in rear view. Use one neutral face and stable equipment cels through locomotion. Expression changes are reserved for attacks, hit, death, and sit.
 
 Concept grids use white backgrounds. Runtime strips use transparency. Save each horizontal strip as `<animation>_<direction>.png` with a `sprite.json` manifest. The manifest stores frame size, ground anchor, nominal height, tile size, zoom, frame counts and playback speeds. Export day and night from the same sprite pixels; the scene supplies lighting. Retain other 08 requirements where compatible with this override.
 
