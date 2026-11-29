@@ -40,6 +40,26 @@ export function walkable(x: number, y: number) {
     )
   );
 }
+
+export const CYCLE_SECONDS = 1200;
+export type LightPhase = "dawn" | "day" | "dusk" | "night";
+export const PHASE_START: Record<LightPhase, number> = {
+  dawn: 0,
+  day: 60,
+  dusk: 720,
+  night: 780,
+};
+
+export function daylight(second: number) {
+  const elapsed = ((second % CYCLE_SECONDS) + CYCLE_SECONDS) % CYCLE_SECONDS;
+  if (elapsed < PHASE_START.day)
+    return { phase: "dawn", darkness: 0.68 * (1 - elapsed / 60) } as const;
+  if (elapsed < PHASE_START.dusk) return { phase: "day", darkness: 0 } as const;
+  if (elapsed < PHASE_START.night)
+    return { phase: "dusk", darkness: (0.68 * (elapsed - 720)) / 60 } as const;
+  return { phase: "night", darkness: 0.68 } as const;
+}
+
 export const ARTWORK = {
   Human: {
     Lanternguard: "human-lanternguard",
@@ -152,6 +172,7 @@ export const TOWNSFOLK = [
     "Keep your boots inside the palisade for now. We'll practice drills soon.",
   ],
 ] as const;
+
 export function characterArtwork(
   race: keyof typeof ARTWORK,
   job: keyof (typeof ARTWORK)["Human"],

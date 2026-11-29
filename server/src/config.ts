@@ -21,6 +21,12 @@ export function readConfig() {
       process.env.PUBLIC_APP_URL || "http://localhost:5173/play.html",
     ),
     secret: new TextEncoder().encode(secret),
+    moderators: new Set(
+      (process.env.MODERATOR_EMAILS ?? "")
+        .split(",")
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+    ),
     smtpUrl,
     smtpFrom,
   };

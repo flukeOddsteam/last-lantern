@@ -24,6 +24,7 @@ beforeAll(async () => {
   const { app } = createApp(db, {
     secret: new Uint8Array(32).fill(7),
     origin: "http://localhost:5173",
+    moderators: new Set(["operator@example.com"]),
     async mail(email, kind, token) {
       emails.push({ email, kind, token });
     },
@@ -154,3 +155,42 @@ test("health probes database, malformed input is rejected", async () => {
   ).toBe(400);
   expect((await call("me", undefined, "invalid")).status).toBe(401);
 });
+
+test("settings persist and admin requires a verified configured email", async () => {
+  const response = await call("register", {
+    email: "operator@example.com",
+    password: "operator-password",
+  });
+  expect(response.status).toBe(201);
+  const { accessToken } = await response.json();
+  const headers = {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": "application/json",
+  };
+  const api = (path: string, body?: object) =>
+    fetch(`${endpoint}/api/${path}`, {
+      headers,
+      method: body ? "POST" : "GET",
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  expect((await api("admin/players")).status).toBe(403);
+  const preferences = {
+    language: "th",
+    lighting: "low",
+    effects: false,
+    movement: "arrows",
+  };
+  expect((await api("settings", preferences)).status).toBe(200);
+  expect((await (await api("settings")).json()).settings).toEqual(preferences);
+  const sent = emails.find(
+    (item) => item.email === "operator@example.com" && item.kind === "verify",
+  );
+  expect((await call("verify-email", { token: sent!.token })).status).toBe(204);
+  expect((await api("admin/players")).status).toBe(200);
+  expect(
+    await (await api("admin/commands", { command: "/time night" })).json(),
+  ).toEqual({ time: "night" });
+  expect(
+    (await api("admin/commands", { command: "/time nonsense" })).status,
+  ).toBe(400);
+}, 15_000);

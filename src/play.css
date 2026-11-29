@@ -27,7 +27,19 @@ fieldset{margin:0 0 10px;border:1px solid #665060;border-radius:5px}
 .touch{display:flex;touch-action:none}
 @media(max-width:610px){.creator{grid-template-columns:1fr}.top{padding:12px}.panel{padding:16px}}
 
+#game{position:relative}
+#game .light-layer{position:absolute;inset:0;pointer-events:none}
 dialog{background:#211e2b;color:inherit;border:1px solid #665060;border-radius:8px;width:min(440px,94vw)}
 dialog::backdrop{background:#100d16a0}
+.toggle{display:flex;align-items:center;gap:8px}
+#world-time{display:block;color:#e6ad68;padding:0 0 8px}
+
 .dialogue{display:flex;align-items:center;gap:10px}
 .dialogue img{object-fit:contain;image-rendering:pixelated;max-width:40%;height:auto}
+
+.title-art{padding:26px 22px;background:linear-gradient(90deg,#211e2b 36%,#211e2b50),url("/art/hearthhold/guild.png") no-repeat right 12px center;background-size:auto,165px;border-bottom:1px solid #665060;margin-bottom:18px}
+.title-art h1{font-size:clamp(2.3rem,6vw,3.6rem);margin:0}
+.title-art p{color:#efbb84;margin:6px 0}
+.loading{position:fixed;inset:0;z-index:300;display:grid;place-content:center;text-align:center;background:#15131cf5}
+.loading progress{width:min(330px,76vw);accent-color:#e6ad68}
+#keybindings label{display:inline-grid;width:48%}

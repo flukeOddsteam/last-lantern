@@ -4,6 +4,8 @@ import { HEARTHHOLD, walkable } from "@last-lantern/shared";
 import { z } from "zod";
 import type { PrismaClient } from "../generated/client.js";
 import type { accountAuth } from "./auth.js";
+import { worldClock } from "./clock.js";
+import { filterChat } from "./profanity.js";
 import { directionFor, positionStep } from "./movement.js";
 
 class Player extends Schema {
@@ -16,6 +18,7 @@ class Player extends Schema {
   y = 0;
   direction = "down";
   pose = "idle";
+  online = true;
 }
 defineTypes(Player, {
   id: "string",
@@ -27,12 +30,14 @@ defineTypes(Player, {
   y: "float64",
   direction: "string",
   pose: "string",
+  online: "boolean",
 });
 
 class HubState extends Schema {
   players = new MapSchema<Player>();
+  cycle = 0;
 }
-defineTypes(HubState, { players: { map: Player } });
+defineTypes(HubState, { players: { map: Player }, cycle: "uint16" });
 
 type Options = {
   db: PrismaClient;
@@ -46,6 +51,28 @@ type Connection = {
 };
 type Input = { dx: number; dy: number; at: number };
 const current = new Map<string, Connection>();
+
+export const worldPlayers = {
+  list() {
+    return [...current.values()]
+      .filter(({ player }) => player.online)
+      .map(({ player }) => ({
+        name: player.name,
+        job: player.job,
+      }));
+  },
+  announce(message: string) {
+    for (const { client } of current.values()) client.send("notice", message);
+  },
+  kick(name: string) {
+    const connection = [...current.values()].find(
+      ({ player }) => player.name === name,
+    );
+    if (!connection) return false;
+    connection.client.leave(4001, "Removed by a moderator");
+    return true;
+  },
+};
 const inputPayload = z.object({
   dx: z.number().int().min(-1).max(1),
   dy: z.number().int().min(-1).max(1),
@@ -70,6 +97,10 @@ export class Hearthhold extends Room<{ state: HubState }> {
 
   onCreate(options: Options) {
     this.options = options;
+    this.state.cycle = worldClock.read();
+    this.clock.setInterval(() => {
+      this.state.cycle = worldClock.read();
+    }, 500);
     this.onMessage("move", (client, payload: unknown) => {
       const valid = inputPayload.safeParse(payload);
       const now = Date.now();
@@ -147,12 +178,15 @@ export class Hearthhold extends Room<{ state: HubState }> {
     if (prior) prior.client.leave(4001, "Account active in another connection");
   }
 
-  async onDrop(client: Client) {
+  async onDrop(client: Client, code?: number) {
     this.inputs.delete(client.sessionId);
     const player = this.state.players.get(client.sessionId);
-    if (player && player.pose === "walk") player.pose = "idle";
+    if (player) {
+      player.online = false;
+      if (player.pose === "walk") player.pose = "idle";
+    }
     const owner = this.owners.get(client.sessionId);
-    if (owner && current.get(owner)?.client === client) {
+    if (code !== 4001 && owner && current.get(owner)?.client === client) {
       try {
         await this.allowReconnection(client, 60);
       } catch {
@@ -170,7 +204,10 @@ export class Hearthhold extends Room<{ state: HubState }> {
       connection.room !== this
     ) {
       client.leave(4001);
-    } else connection.client = client;
+    } else {
+      connection.client = client;
+      connection.player.online = true;
+    }
   }
 
   async onLeave(client: Client) {
@@ -221,7 +258,12 @@ export class Hearthhold extends Room<{ state: HubState }> {
       return;
     this.lastChat.set(client.sessionId, now);
     const { scope, text, target } = valid.data;
-    const message = { scope, from: sender.name, text, to: target };
+    const message = {
+      scope,
+      from: sender.name,
+      text: filterChat(text),
+      to: target,
+    };
     if (scope === "map") this.broadcast("chat", message);
     if (scope === "world")
       for (const entry of current.values()) entry.client.send("chat", message);
