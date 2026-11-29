@@ -61,3 +61,6 @@ input { accent-color: var(--gold); }
   max-width: none;
   translate: min(0px, calc((100cqw - 704px) / 2)) 0;
 }
+
+.play-link { color: var(--gold); margin-left: auto; }
+.play-link + .locale { margin-left: 0; }

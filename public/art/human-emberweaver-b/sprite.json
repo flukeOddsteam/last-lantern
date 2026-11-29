@@ -1,0 +1,102 @@
+{
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "baseline": 232,
+  "centerX": 128,
+  "standingHeight": 170,
+  "tileSize": 64,
+  "zoom": 1,
+  "palette": "palette.hex",
+  "clips": {
+    "idle": {
+      "frames": 4,
+      "fps": 4,
+      "directions": {
+        "down": "idle_down.png",
+        "up": "idle_up.png",
+        "right": "idle_right.png",
+        "left": "idle_left.png"
+      },
+      "directionFrames": {
+        "down": 4,
+        "up": 4,
+        "right": 4,
+        "left": 4
+      }
+    },
+    "walk": {
+      "frames": 6,
+      "fps": 9,
+      "directions": {
+        "down": "walk_down.png",
+        "up": "walk_up.png",
+        "right": "walk_right.png",
+        "left": "walk_left.png"
+      },
+      "directionFrames": {
+        "down": 6,
+        "up": 6,
+        "right": 6,
+        "left": 6
+      }
+    },
+    "sit": {
+      "frames": 3,
+      "fps": 3,
+      "directions": {
+        "down": "sit_down.png",
+        "up": "sit_up.png",
+        "right": "sit_right.png",
+        "left": "sit_left.png"
+      },
+      "directionFrames": {
+        "down": 3,
+        "up": 3,
+        "right": 3,
+        "left": 3
+      }
+    }
+  },
+  "paletteSwaps": {
+    "eyes": {
+      "#fedaab": "#cceed7",
+      "#facb95": "#c8dfc1",
+      "#5c2825": "#2a3c51",
+      "#fed6a0": "#cceacc",
+      "#d48d52": "#a2a17e",
+      "#925b42": "#606f6e",
+      "#a64a39": "#745e65",
+      "#984a39": "#665e65"
+    },
+    "skin": {
+      "#feddbb": "#e8c59f",
+      "#fefbe9": "#e8e3cd",
+      "#f2e3c7": "#dccbab",
+      "#cdac89": "#b7946d",
+      "#fae3bf": "#e4cba3",
+      "#957463": "#7f5c47",
+      "#a7a8a8": "#91908c",
+      "#b5815a": "#9f693e"
+    },
+    "hair": {
+      "#974130": "#824a57",
+      "#b1503c": "#9c5963",
+      "#83362d": "#6e3f54",
+      "#763427": "#613d4e",
+      "#672b26": "#52344d",
+      "#943e2d": "#7f4754",
+      "#8d362a": "#783f51",
+      "#5b201c": "#462943"
+    },
+    "outfit": {
+      "#8b2c20": "#63363c",
+      "#290809": "#011225",
+      "#974b27": "#6f5543",
+      "#b26d43": "#8a775f",
+      "#96341d": "#6e3e39",
+      "#e79f5c": "#bfa978",
+      "#663325": "#3e3d41",
+      "#642819": "#3c3235"
+    }
+  }
+}

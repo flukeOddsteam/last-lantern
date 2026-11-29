@@ -4,6 +4,7 @@ import express, {
   type NextFunction,
 } from "express";
 import { type PrismaClient } from "../generated/client.js";
+import { characterRoutes } from "./characters.js";
 import { accountAuth } from "./auth.js";
 
 export function createApp(
@@ -35,6 +36,7 @@ export function createApp(
   app.use(express.json({ limit: "8kb" }));
   const auth = accountAuth(db, options.secret, options.mail);
   app.use("/api/auth", auth.router);
+  app.use("/api/characters", characterRoutes(db, auth.authenticate));
   app.get("/health", async (_req, res) => {
     try {
       await db.$queryRaw`SELECT 1`;

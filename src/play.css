@@ -1,0 +1,33 @@
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#15131c;color:#f4e5ca}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+.top{max-width:1050px;margin:auto;padding:18px 22px;display:flex;gap:16px;align-items:center;border-bottom:1px solid #4f404b}
+.top a{color:inherit;text-decoration:none}
+.top .brand{font:700 20px Georgia,serif;letter-spacing:.12em;margin-right:auto}
+.brand span,legend{color:#e6ad68}
+main{max-width:1050px;margin:22px auto;padding:0 20px}
+.panel{background:#211e2b;border:1px solid #4f404b;border-radius:8px;padding:24px;max-width:760px}
+h1{font:500 2rem Georgia,serif;margin:0 0 16px}
+label{display:grid;gap:5px;margin-bottom:10px}
+input,select,button{background:#2d2735;border:1px solid #665060;border-radius:5px;color:inherit;padding:8px 10px;font:inherit;min-height:38px}
+button{cursor:pointer}
+button:hover,:focus-visible{border-color:#e6ad68}
+fieldset{margin:0 0 10px;border:1px solid #665060;border-radius:5px}
+.actions,.world-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.creator{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.creator canvas{image-rendering:pixelated;background:#352936;display:block;margin:auto;max-width:100%;height:auto}
+.creator p,#feedback{color:#d9c4ad}
+#game{border:1px solid #665060;overflow:hidden;max-height:520px}
+#game canvas{display:block;image-rendering:pixelated}
+#messages{list-style:none;margin:8px 0;padding:8px 12px;background:#211e2b;border:1px solid #4f404b;max-height:110px;overflow:auto}
+#messages:empty{display:none}
+#chat{display:flex;flex-wrap:wrap;gap:6px}
+#chat input[name=text]{flex:1;min-width:100px}
+.touch{display:flex;touch-action:none}
+@media(max-width:610px){.creator{grid-template-columns:1fr}.top{padding:12px}.panel{padding:16px}}
+
+dialog{background:#211e2b;color:inherit;border:1px solid #665060;border-radius:8px;width:min(440px,94vw)}
+dialog::backdrop{background:#100d16a0}
+.dialogue{display:flex;align-items:center;gap:10px}
+.dialogue img{object-fit:contain;image-rendering:pixelated;max-width:40%;height:auto}

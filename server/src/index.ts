@@ -5,6 +5,7 @@ import { WebSocketTransport } from "@colyseus/ws-transport";
 import nodemailer from "nodemailer";
 import pino from "pino";
 import { createApp } from "./app.js";
+import { Hearthhold } from "./hearthhold.js";
 import { readConfig } from "./config.js";
 
 const config = readConfig();
@@ -13,7 +14,7 @@ const db = openDatabase();
 const smtp = config.smtpUrl
   ? nodemailer.createTransport(config.smtpUrl)
   : undefined;
-const { app } = createApp(db, {
+const { app, auth } = createApp(db, {
   secret: config.secret,
   origin: config.clientOrigin,
   async mail(email, kind, token) {
@@ -36,6 +37,10 @@ const { app } = createApp(db, {
 });
 const server = new Server({
   transport: new WebSocketTransport({ server: createServer(app) }),
+});
+server.define("hearthhold", Hearthhold, {
+  db,
+  authenticate: auth.authenticate,
 });
 server.onShutdown(() => db.$disconnect());
 await db.$connect();

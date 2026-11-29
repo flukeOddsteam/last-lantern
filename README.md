@@ -44,3 +44,9 @@ Run `npm ci`, `npm run db:setup`, and `npm run dev` to run the Vite client and C
 `docker compose up --build` runs the client, API, and persistent PostgreSQL database with local development credentials. Use a private CA build secret named `npm_ca` for both builds where required by the network. For an external deployment set `NODE_ENV=production`, a stable `ACCESS_TOKEN_SECRET` of at least 32 bytes, and SMTP configuration. Development email links are printed in the server logs. The client account screens are part of the next slice.
 
 The API exposes `GET /health` and account endpoints under `/api/auth`. Account and refresh credentials are returned during login and guest creation. Refresh tokens rotate, and password resets invalidate existing sessions. `npm test` runs the HTTP integration suite. Run `npx playwright install chromium` and `npm run e2e` for the browser smoke test.
+
+### Online Hearthhold slice
+
+Open **Play** from the art showcase. Register or continue as a guest, choose a character and palette, then use arrow keys, WASD, or touch controls. Join from a second browser context to test presence and map, world, or whisper chat. Position is saved automatically and on room exit.
+
+Race, class, body, hairstyle, and four palette selections are saved per character. The preview and world use the same whole-body art. Choose **Talk** near a resident for portrait dialogue. Rebuild the supplemental character, prop and portrait artwork with `python3 tools/art/build-hearthhold`.

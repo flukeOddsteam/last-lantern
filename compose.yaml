@@ -11,7 +11,7 @@ services:
       DATABASE_URL: postgresql://lantern:lantern-local@database:5432/lantern
       PORT: 2567
       CLIENT_ORIGIN: http://localhost:4173
-      PUBLIC_APP_URL: http://localhost:4173
+      PUBLIC_APP_URL: http://localhost:4173/play.html
     depends_on:
       database:
         condition: service_healthy
