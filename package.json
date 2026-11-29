@@ -3,12 +3,31 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "node tools/dev.mjs",
     "build": "vite build",
     "art": "python3 tools/art/build-sprites",
-    "check": "python3 tools/art/check-sprites"
+    "check": "python3 tools/art/check-sprites",
+    "dev:client": "vite --host 0.0.0.0",
+    "dev:server": "npm run dev -w server",
+    "db:setup": "npm run db:setup -w server",
+    "test": "npm test -w server",
+    "typecheck": "npm run typecheck -w server",
+    "lint": "eslint server/src shared tools/dev.mjs tests/e2e playwright.config.ts",
+    "format:check": "prettier --check server/src server/tools shared tools/dev.mjs tests/e2e playwright.config.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "vite": "8.4.0"
+  },
+  "workspaces": [
+    "server",
+    "shared"
+  ],
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "typescript-eslint": "8.74.0"
   }
 }
