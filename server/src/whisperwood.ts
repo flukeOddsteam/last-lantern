@@ -4,6 +4,7 @@ import {
   WHISPERWOOD_MONSTERS,
   WOOD_GATE,
   forestWalkable,
+  insideTelegraph,
   type MonsterKind,
   type Point,
 } from "@last-lantern/shared";
@@ -31,6 +32,7 @@ export class Monster extends Schema {
   phase = 1;
   defense = 10;
   hitAt = 0;
+  lastHitBy = "";
   stunUntil = 0;
   tauntedUntil = 0;
   focus = "";
@@ -141,6 +143,7 @@ export class Whisperwood {
       mob.kind === "burrow-rabbit" || (this.night && mob.kind === "treeling");
     mob.death = mob.hitAt = mob.hold = mob.next = mob.steps = 0;
     mob.stunUntil = mob.tauntedUntil = 0;
+    mob.lastHitBy = "";
     mob.focus = "";
     mob.phase = 1;
   }
@@ -465,7 +468,7 @@ export class Whisperwood {
           mob.death = now;
           const victor = players.find(
             (player) =>
-              player.session === mob.focus && player.zone === mob.zone,
+              player.session === mob.lastHitBy && player.zone === mob.zone,
           );
           if (victor && mob.night)
             victor.oil += mob.kind === "grandmother-bark" ? 15 : 1;
@@ -496,13 +499,12 @@ export class Whisperwood {
         continue;
       }
       if (mob.hold > now) continue;
+      if (now >= mob.tauntedUntil) mob.focus = target?.session ?? "";
       if (!target) {
-        mob.focus = "";
         if (distance(mob, mob.home) > 10) this.move(mob, mob.home, 3);
         else mob.pose = "idle";
         continue;
       }
-      mob.focus = target.session;
       if (mob.hidden) {
         mob.hidden = false;
         mob.pose = "spawn";
@@ -580,18 +582,21 @@ export class Whisperwood {
         { x: center.x - 115, y: center.y + 55 },
         { x: center.x + 115, y: center.y - 55 },
       );
+    const markers = dots.map((point) => ({
+      ...point,
+      radius: line ? 40 : radius,
+    }));
     const delay = boss ? 1050 : 680;
     mob.next = now + (boss ? 2200 : 2450);
     mob.hold = now + delay + 300;
     mob.direction = directionFor(center.x - origin.x, center.y - origin.y);
     mob.pose = "attack";
-    for (const point of dots)
+    for (const marker of markers)
       this.emit({
         owner: target.session,
         zone: mob.zone,
         kind: "telegraph",
-        ...point,
-        radius: line ? 40 : radius,
+        ...marker,
         duration: delay,
       });
     this.later(delay, () => {
@@ -640,7 +645,7 @@ export class Whisperwood {
         if (
           !player.online ||
           player.zone !== mob.zone ||
-          !dots.some((point) => distance(point, player) < (line ? 46 : radius))
+          !markers.some((marker) => insideTelegraph(player, marker))
         )
           continue;
         if (
@@ -666,7 +671,7 @@ export class Whisperwood {
               if (
                 player.online &&
                 player.zone === mob.zone &&
-                distance(center, player) < radius
+                insideTelegraph(player, markers[0])
               )
                 combat.receive(player, 5, origin.x, origin.y);
             });

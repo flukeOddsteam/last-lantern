@@ -215,6 +215,8 @@ export {
   FACING_VECTOR,
   combatStats,
   damage,
+  insideTelegraph,
+  telegraphRadii,
 } from "./combat.js";
 export type { Job, CombatFacing } from "./combat.js";
 

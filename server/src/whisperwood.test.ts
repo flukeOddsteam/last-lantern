@@ -177,3 +177,83 @@ test("skills hit field monsters and nighttime triggers events and both boss phas
   forest.tick([player], combat, true, now + 12_000);
   expect(boss.phase).toBe(2);
 });
+
+test("Lantern Taunt keeps a field monster focused through other players' hits until expiry", () => {
+  const { forest, player, combat, monsters, events } = fixture();
+  const boar = [...monsters.values()].find(
+    (mob) => mob.kind === "thornback-boar",
+  )!;
+  monsters.clear();
+  monsters.set(boar.id, boar);
+  Object.assign(player, { zone: boar.zone, x: boar.x - 80, y: boar.y });
+  const guard = {
+    ...player,
+    id: "guard",
+    session: "guard",
+    job: "Lanternguard" as const,
+    x: boar.x + 120,
+  };
+  combat.join(guard);
+  const now = Date.now();
+
+  combat.act(player, "basic", now);
+  expect(boar.focus).toBe(player.session);
+  combat.act(guard, 2, now + 100);
+  expect(boar.focus).toBe(guard.session);
+  expect(boar.tauntedUntil).toBe(now + 4100);
+
+  const before = boar.hp;
+  combat.act(player, "basic", now + 800);
+  expect(boar.hp).toBeLessThan(before);
+  expect(boar.focus).toBe(guard.session);
+  expect(boar.lastHitBy).toBe(player.session);
+  forest.tick([player, guard], combat, false, now + 1100);
+  expect(events).toContainEqual(
+    expect.objectContaining({ kind: "telegraph", owner: guard.session }),
+  );
+
+  combat.act(player, "basic", now + 4100);
+  expect(boar.focus).toBe(player.session);
+});
+
+test.each([
+  { kind: "thornback-boar", radius: 40, dx: 0, dy: 26, hit: true },
+  { kind: "thornback-boar", radius: 40, dx: 0, dy: 30, hit: false },
+  { kind: "thornback-boar", radius: 40, dx: -43, dy: 0, hit: false },
+  { kind: "spore-cap", radius: 100, dx: 0, dy: 67, hit: true },
+  { kind: "spore-cap", radius: 100, dx: 0, dy: 70, hit: false },
+])(
+  "$kind telegraph at ($dx, $dy) applies damage = $hit",
+  ({ kind, radius, dx, dy, hit }) => {
+    const { forest, player, combat, monsters, events, pending } = fixture();
+    const mob = [...monsters.values()].find((mob) => mob.kind === kind)!;
+    monsters.clear();
+    monsters.set(mob.id, mob);
+    Object.assign(player, { zone: mob.zone, x: mob.x - 150, y: mob.y });
+    forest.tick([player], combat, false, Date.now());
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        kind: "telegraph",
+        x: player.x,
+        y: player.y,
+        radius,
+      }),
+    );
+
+    const centerY = player.y;
+    player.x += dx;
+    player.y += dy;
+    expect(pending).toHaveLength(1);
+    pending.shift()!();
+    if (hit) expect(player.hp).toBeLessThan(player.maxHp);
+    else expect(player.hp).toBe(player.maxHp);
+
+    if (kind === "spore-cap" && hit) {
+      const afterImpact = player.hp;
+      player.y = centerY + 70;
+      expect(pending).toHaveLength(2);
+      for (const tick of pending.splice(0)) tick();
+      expect(player.hp).toBe(afterImpact);
+    }
+  },
+);

@@ -1,4 +1,4 @@
-import { FACING_VECTOR } from "@last-lantern/shared";
+import { FACING_VECTOR, telegraphRadii } from "@last-lantern/shared";
 import fx from "../shared/data/combat-fx.json";
 
 const skills = new Map(fx.rows.map((id, row) => [id, row]));
@@ -138,13 +138,13 @@ export function combatFxLayer(parent, scene) {
   }
 
   function telegraph(event, x, y, elapsed) {
-    const radius = event.radius ?? 32;
+    const { radiusX, radiusY } = telegraphRadii(event.radius ?? 32);
     const progress = Math.min(1, elapsed / event.duration);
     ctx.save();
     ctx.translate(x(event.x), y(event.y));
-    ctx.scale(1, 0.68);
+    ctx.scale(1, radiusY / radiusX);
     ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.arc(0, 0, radiusX, 0, Math.PI * 2);
     ctx.fillStyle = "#ab241f63";
     ctx.fill();
     ctx.lineWidth = 3 + 1.5 * Math.sin(elapsed / 56) ** 2;
@@ -155,7 +155,7 @@ export function combatFxLayer(parent, scene) {
     ctx.arc(
       0,
       0,
-      radius - 2,
+      radiusX - 2,
       -Math.PI / 2,
       -Math.PI / 2 + Math.PI * 2 * progress,
     );

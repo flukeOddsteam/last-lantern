@@ -6,6 +6,7 @@ import {
   TRAINING,
   combatStats,
   damage,
+  insideTelegraph,
   walkable,
   type CombatFacing,
   type Job,
@@ -36,6 +37,7 @@ export type Dummy = {
   visualHeight?: number;
   defense?: number;
   hitAt?: number;
+  lastHitBy?: string;
   focus?: string;
   hp: number;
   maxHp: number;
@@ -190,7 +192,8 @@ export class PracticeEncounter {
     dummy.hp -= amount;
     if (member.zone) {
       dummy.hitAt = now;
-      dummy.focus = member.session;
+      dummy.lastHitBy = member.session;
+      if (now >= dummy.tauntedUntil) dummy.focus = member.session;
     }
     state.frozenUntil = now + BALANCE.combat.hitStopMs;
     this.fx(
@@ -553,8 +556,9 @@ export class PracticeEncounter {
     )
       return;
     this.attackAt = now + 2700;
-    this.fx(target, "telegraph", this.dummy.x, this.dummy.y, {
-      radius: ART.tile * 1.9,
+    const marker = { x: this.dummy.x, y: this.dummy.y, radius: ART.tile * 1.9 };
+    this.fx(target, "telegraph", marker.x, marker.y, {
+      radius: marker.radius,
       duration: 600,
     });
     this.time.once(600, () => {
@@ -565,12 +569,12 @@ export class PracticeEncounter {
         live.zone ||
         !state ||
         !this.dummy.hp ||
-        toDummy(live, this.dummy) > ART.tile * 1.9 ||
+        !insideTelegraph(live, marker) ||
         Date.now() < state.dodgeUntil ||
         Date.now() < this.dummy.stunUntil
       )
         return;
-      this.receive(live, 17, this.dummy.x, this.dummy.y);
+      this.receive(live, 17, marker.x, marker.y);
     });
   }
 
