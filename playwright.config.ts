@@ -22,6 +22,7 @@ export default defineConfig({
         PORT: "27568",
         DATABASE_URL: "file:./prisma/playwright.db",
         CLIENT_ORIGIN: "http://localhost:4180",
+        MODERATOR_EMAILS: "whisperwood-review@example.com",
       },
     },
   ],

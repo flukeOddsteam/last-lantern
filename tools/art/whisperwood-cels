@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Build anchored game cels from the approved Whisperwood artwork."""
+import json
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+ART = ROOT / "public/art/whisperwood"
+SOURCE = ROOT / "docs/art"
+SPEC = json.loads((ROOT / "shared/data/whisperwood.json").read_text())
+NEAREST = Image.Resampling.NEAREST
+
+# Anchors in the uncropped boss key pose. Keep the warm pixels around each
+# lantern and highlight the eyes without pulling in nearby hair or branches.
+FRUITS = [(27, 113, 6, 9), (37, 120, 5, 8), (58, 122, 9, 12),
+          (56, 100, 6, 8), (75, 80, 10, 13), (81, 110, 5, 7),
+          (95, 100, 7, 10), (162, 94, 6, 8), (172, 74, 5, 7),
+          (174, 109, 8, 10), (189, 85, 11, 14), (204, 83, 8, 10),
+          (187, 125, 6, 8), (202, 120, 9, 13), (228, 114, 9, 13)]
+EYES = [(126, 93, 3, 1.5), (136, 93, 3, 1.5)]
+
+def boss_emissive(source):
+    glow = Image.new("RGBA", source.size)
+    for x, y, rx, ry in FRUITS + EYES:
+        for yy in range(int(y - ry), int(y + ry + 1)):
+            for xx in range(int(x - rx), int(x + rx + 1)):
+                if ((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2 > 1:
+                    continue
+                r, g, b, a = source.getpixel((xx, yy))
+                if a and r > 165 and g > 75 and r > b * 1.45:
+                    glow.putpixel((xx, yy), (min(255, r + 25), min(255, g + 16), b, a))
+    return glow
+
+PROPS = {
+    "tree": ((0, 0, 436, 414), 310),
+    "log": ((438, 98, 850, 411), 240),
+    "mushroom": ((900, 9, 1287, 410), 250),
+    "hedge": ((0, 451, 416, 754), 166),
+    "tent": ((422, 413, 873, 764), 265),
+    "rock": ((878, 413, 1291, 764), 250),
+    "arch": ((0, 783, 429, 1195), 360),
+    "post": ((446, 778, 701, 1195), 136),
+    "stump": ((745, 783, 1292, 1209), 570),
+}
+
+CLIPS = {
+    # Per cel: lean angle, width scale, height scale, lift at the feet.
+    "idle": [(0, 1, 1, 0), (0, .99, 1.01, 0), (0, .98, 1.02, 0), (0, .99, 1.01, 0)],
+    "move": [(-5, .98, 1, 0), (-2, .97, 1.02, 2), (3, 1, 1, 3),
+             (5, .98, .98, 0), (1, .97, 1.02, 2), (-3, 1, 1, 3)],
+    "attack": [(9, 1, .94, 0), (15, .98, .9, 0), (-5, 1.03, 1.01, 3),
+               (-13, 1.06, .99, 2), (-5, 1.02, .99, 0), (0, 1, 1, 0)],
+    "hit": [(13, .98, .93, 1), (4, 1.02, .99, 0)],
+    "death": [(8, 1, .98, 0), (18, 1, .95, 0), (30, 1, .88, 0),
+              (44, 1, .75, 0), (64, 1, .66, 0), (83, 1, .55, 0)],
+    "spawn": [(0, 1, .28, 0), (-4, 1, .54, 0), (4, 1, .85, 0), (0, 1, 1, 0)],
+}
+FPS = {"idle": 5, "move": 11, "attack": 10, "hit": 10, "death": 9, "spawn": 9}
+
+EVENTS = {
+    "moth": ((0, 0, 512, 512), 68),
+    "caravan": ((512, 0, 1030, 512), 190),
+    "rift": ((1030, 0, 1536, 512), 145),
+    "chest": ((0, 512, 512, 1024), 65),
+    "herb": ((512, 512, 1030, 1024), 52),
+    "reed": ((1030, 512, 1536, 1024), 64),
+}
+
+def export_props(sheet, props):
+    art = Image.open(SOURCE / f"concepts/whisperwood-{sheet}.png").convert("RGBA")
+    for name, (region, width) in props.items():
+        part = art.crop(region)
+        part.putdata([(r, g, b, 0 if min(r, g, b) >= 215 and max(r, g, b) - min(r,g,b) < 14 else a)
+                  for r, g, b, a in part.get_flattened_data()])
+        part = part.crop(part.getbbox())
+        part.resize((width, round(part.height * width / part.width)), NEAREST).save(
+            ART / "props" / f"{name}.png", optimize=True
+        )
+
+(ART / "props").mkdir(exist_ok=True)
+export_props("props", PROPS)
+export_props("events", EVENTS)
+
+for name, monster in SPEC["monsters"].items():
+    size = monster["frame"]
+    base = Image.open(ART / f"{name}.png").convert("RGBA")
+    bounds = base.getbbox()
+    emissive = boss_emissive(base).crop(bounds) if name == "grandmother-bark" else None
+    base = base.crop(bounds)
+    directory = ART / name
+    directory.mkdir(exist_ok=True)
+    for clip, keys in CLIPS.items():
+        strip = Image.new("RGBA", (size * len(keys), size))
+        glow_strip = Image.new("RGBA", strip.size) if emissive else None
+        for index, (angle, sx, sy, lift) in enumerate(keys):
+            dimensions = (round(base.width * sx), round(base.height * sy))
+            part = base.resize(dimensions, NEAREST).rotate(angle, NEAREST, expand=True)
+            bounds = part.getbbox()
+            part = part.crop(bounds)
+            part.thumbnail((size - 2, size - 5), NEAREST)
+            if clip == "death" and index > 2:
+                part.putalpha(part.getchannel("A").point(lambda a: int(a * (1 - (index - 2) * .14))))
+            x = index * size + (size - part.width) // 2
+            y = size - 4 - part.height - lift
+            strip.paste(part, (x, y))
+            if glow_strip:
+                glow = emissive.resize(dimensions, NEAREST).rotate(angle, NEAREST, expand=True)
+                glow = glow.crop(bounds).resize(part.size, NEAREST)
+                glow_strip.paste(glow, (x, y))
+        filename = f"{clip}_side.png"
+        strip.save(directory / filename, optimize=True)
+        review = SOURCE / "whisperwood" / name
+        review.mkdir(parents=True, exist_ok=True)
+        strip.save(review / filename, optimize=True)
+        if glow_strip:
+            for folder in (directory, review):
+                glow_strip.save(folder / f"{clip}_emissive.png", optimize=True)
+    manifest = {"frame": size, "baseline": size - 4,
+                "clips": {clip: {"frames": len(keys), "fps": FPS[clip]} for clip, keys in CLIPS.items()}}
+    for folder in (directory, review):
+        (folder / "sprite.json").write_text(json.dumps(manifest, indent=2) + "\n")

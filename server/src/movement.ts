@@ -8,13 +8,14 @@ export function positionStep(
   dx: number,
   dy: number,
   seconds: number,
+  canWalk = walkable,
 ) {
   const length = Math.max(1, Math.hypot(dx, dy));
   const distance = 220 * Math.min(seconds, 0.05);
   const nextX = x + (dx / length) * distance;
   const nextY = y + (dy / length) * distance;
-  if (walkable(nextX, y)) x = nextX;
-  if (walkable(x, nextY)) y = nextY;
+  if (canWalk(nextX, y)) x = nextX;
+  if (canWalk(x, nextY)) y = nextY;
   return { x, y };
 }
 

@@ -2,10 +2,11 @@ import "./play.css";
 import { Client } from "@colyseus/sdk";
 import {
   HAIRSTYLES,
-  SKILLS,
+  WHISPERWOOD,
   PALETTE_SLOTS,
   characterArtwork,
 } from "@last-lantern/shared";
+import { gameHud } from "./game-hud.js";
 import { hairTextures } from "./hairstyles.js";
 import { recolor } from "./palette.js";
 
@@ -172,6 +173,8 @@ function stash(session) {
   sessionStorage.setItem(refreshStorageKey, session.refreshToken);
 }
 function show(id) {
+  if (id !== "world-panel" && $("lantern-post-dialog").open)
+    $("lantern-post-dialog").close();
   document.body.classList.toggle("in-world", id === "world-panel");
   for (const panel of ["entry", "characters", "world-panel"])
     $(panel).hidden = panel !== id;
@@ -231,15 +234,11 @@ async function enter(character) {
     room.onMessage("emote", ({ session }) => world?.wave(session));
     room.onMessage("combat", (event) => {
       world?.combatEffect(event);
-      if (event.kind === "cooldown" && event.owner === room?.sessionId) {
-        const button = $("skills").children[event.slot - 1];
-        if (button) {
-          button.disabled = true;
-          setTimeout(() => {
-            button.disabled = false;
-          }, event.duration);
-        }
-      }
+      if (event.kind === "cooldown" && event.owner === room?.sessionId)
+        hud.cooldown(event.slot, event.duration);
+    });
+    room.onMessage("lantern-post", (menu) => {
+      if (room === connection) showPostMenu(menu);
     });
     room.onMessage("notice", (value) => {
       announce(value);
@@ -255,16 +254,27 @@ async function enter(character) {
       void roster().catch(() => show("entry"));
     });
     show("world-panel");
-    showSkills(character.job);
+    hud.setup(character.job);
+    $("map-name").textContent = text("Hearthhold", "เฮิร์ทโฮลด์");
     world = launchHub({
       room,
       onNearby: feedback,
-      onCombatState: (player, target) => {
-        $("combat-resources").textContent =
-          `HP ${player.hp}/${player.maxHp} · Stamina ${Math.floor(player.stamina)} · ${player.job === "Emberweaver" ? `Mana ${Math.floor(player.mana)} · Heat ${player.heat}` : `Resolve ${Math.floor(player.resolve)}`}`;
-        $("training-health").textContent =
-          `Training dummy · ${target.hp}/${target.maxHp}`;
+      onMap: (map) => {
+        $("map-name").textContent = map
+          ? `${map.id} · ${text(map.name, map.nameTh)}`
+          : text("Hearthhold", "เฮิร์ทโฮลด์");
+        if ($("lantern-post-dialog").open) $("lantern-post-dialog").close();
+        $("leave").textContent = map
+          ? text("Leave world", "ออกจากโลก")
+          : text("Leave Hearthhold", "ออกจากเฮิร์ทโฮลด์");
+        feedback("");
+        $("talk").textContent = map
+          ? text("Interact (E)", "โต้ตอบ (E)")
+          : text("Talk", "คุย");
       },
+      onCombatState: hud.status,
+      onPortrait: hud.portrait,
+      onMinimap: hud.map,
       settings: () => settings,
       onNpc: (name, line, id) => {
         $("npc-name").textContent = name;
@@ -289,7 +299,10 @@ async function enter(character) {
         );
       },
       onPresence: (count) => {
-        $("game").setAttribute("aria-label", `Hearthhold · ${count} online`);
+        $("game").setAttribute(
+          "aria-label",
+          `${$("map-name").textContent || "Hearthhold"} · ${count} online`,
+        );
       },
       onReady: () => {
         $("loading").hidden = true;
@@ -366,20 +379,47 @@ $("leave").onclick = guarded(async () => {
 function sendCombat(action) {
   if (room?.connection.isOpen) room.send("combat", action);
 }
-function showSkills(job) {
-  $("skills").replaceChildren(
-    ...SKILLS[job].map((skill, i) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = `${i + 1} · ${text(skill.name, skill.thai)}`;
-      button.disabled = skill.id === "unbreakable";
-      button.onclick = () => sendCombat(i + 1);
-      return button;
-    }),
-  );
+const hud = gameHud(artRoot, text, sendCombat);
+function sendField(action) {
+  if (room?.connection.isOpen) room.send("field", action);
 }
-$("attack").onclick = () => sendCombat("basic");
-$("dodge").onclick = () => sendCombat("dodge");
+
+function showPostMenu({ lit, oil, destinations }) {
+  const dialog = $("lantern-post-dialog");
+  $("post-status").textContent = lit
+    ? text("Checkpoint active", "จุดพักทำงานแล้ว")
+    : text(`Unlit · ${oil} Lantern Oil carried`, `ยังไม่จุด · มีน้ำมันโคม ${oil}`);
+  const light = $("light-post");
+  light.hidden = lit;
+  light.disabled = oil < 5;
+  const list = $("post-destinations");
+  if (lit && destinations.length) {
+    list.replaceChildren(
+      ...destinations.map((post) => {
+        const button = document.createElement("button");
+        const map = WHISPERWOOD[post - 1];
+        button.type = "button";
+        button.textContent = text(
+          `Travel to ${map.name}`,
+          `เดินทางไป ${map.nameTh}`,
+        );
+        button.onclick = () => {
+          sendField({ post });
+          dialog.close();
+        };
+        return button;
+      }),
+    );
+  } else {
+    const message = document.createElement("p");
+    message.textContent = lit
+      ? text("Light other posts to unlock travel.", "จุดเสาโคมอื่นเพื่อเปิดเส้นทาง")
+      : text("Light this post to use it for travel.", "จุดเสาโคมนี้เพื่อใช้เดินทาง");
+    list.replaceChildren(message);
+  }
+  if (!dialog.open) dialog.showModal();
+}
+$("light-post").onclick = () => sendField("light-post");
 window.addEventListener("keydown", (event) => {
   if (
     !room ||

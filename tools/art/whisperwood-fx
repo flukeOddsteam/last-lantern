@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Paint the combat FX cels and 64 px hotbar icons from pixel primitives."""
+import json
+import math
+import random
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+root = Path(__file__).resolve().parents[2]
+runtime = root / "public/art/combat"
+review = root / "docs/art/combat"
+for path in (runtime, review):
+    path.mkdir(parents=True, exist_ok=True)
+
+# Each skill has an element and a distinct area/projectile silhouette.
+skills = {
+    "bash": ("physical", "shield"),
+    "taunt": ("holy", "rays"),
+    "bulwark": ("holy", "shield"),
+    "cleave": ("fire", "slash"),
+    "guardian": ("holy", "halo"),
+    "unbreakable": ("physical", "shield"),
+    "bolt": ("fire", "comet"),
+    "ring": ("fire", "ring"),
+    "wall": ("fire", "wall"),
+    "blink": ("fire", "vanish"),
+    "meteor": ("fire", "meteor"),
+    "vent": ("fire", "plume"),
+    "basic": ("physical", "slash"),
+    "magic": ("fire", "plume"),
+    "dodge": ("dust", "vanish"),
+    "poison": ("nature", "plume"),
+    "holy": ("holy", "halo"),
+    "howl": ("nature", "ring"),
+}
+palettes = {
+    "physical": ("#9bacc4", "#dbe5ef", "#ffffff"),
+    "holy": ("#bd7226", "#ffc45b", "#fff4c4"),
+    "fire": ("#bb3a23", "#ff932e", "#fff2ae"),
+    "nature": ("#356b48", "#9ad454", "#e8ffc3"),
+    "dust": ("#62564e", "#ab957c", "#e2cba9"),
+}
+frames = 6
+cell = 64
+
+def star(draw, x, y, r, color):
+    draw.polygon([(x, y-r), (x+1, y-2), (x+r, y), (x+1, y+2),
+                  (x, y+r), (x-1, y+2), (x-r, y), (x-1, y-2)], fill=color)
+
+def flame(draw, x, y, height, width, sway, colors):
+    edge, mid, core = colors
+    draw.polygon([(x-width, y-2), (x-width+1, y-height//2),
+                  (x+sway, y-height), (x+width//2, y-height//3),
+                  (x+width, y-4), (x+width-2, y+1), (x-width+2, y+2)], fill=edge)
+    draw.polygon([(x-width+2, y), (x+sway//2, y-height*3//4),
+                  (x+width-2, y-3), (x+width//2, y+1)], fill=mid)
+    draw.polygon([(x-2, y), (x+1, y-height//2), (x+3, y-1)], fill=core)
+
+def paint(skill, stage, frame):
+    element, shape = skills[skill]
+    edge, mid, core = colors = palettes[element]
+    img = Image.new("RGBA", (cell, cell))
+    draw = ImageDraw.Draw(img)
+    t = frame / (frames - 1)
+    r = 8 + int(t * 20)
+    rng = random.Random(sum(map(ord, skill)))
+    if stage == "cast":
+        for angle in range(15, 360, 90):
+            draw.arc((32-r, 32-r, 32+r, 32+r), angle + frame*13, angle + frame*13 + 53, fill=edge, width=3)
+        star(draw, 32, 32, max(2, 10-frame), core)
+    elif stage == "impact":
+        for ray in range(5 + list(skills).index(skill) % 4):
+            angle = ray * math.tau / 7 + rng.uniform(-.23, .23)
+            dx, dy = math.cos(angle), math.sin(angle)
+            length = r * rng.uniform(.45, 1.0)
+            points = [(32+dx*length, 32+dy*length), (32-dy*3, 32+dx*3),
+                      (32+dy*3, 32-dx*3)]
+            draw.polygon(points, fill=edge if frame > 3 else mid)
+            if frame < 4:
+                draw.line((32, 32, 32+dx*length*.72, 32+dy*length*.72), fill=core, width=2)
+        if frame < 3:
+            star(draw, 32, 32, 7-frame, core)
+    elif shape == "comet":
+        tail = [(4, 31), (16, 28), (9+frame, 22), (34, 26), (26, 18),
+                (50, 20), (59, 27), (60, 33), (55, 42), (42, 45), (28, 41),
+                (13+frame, 43), (21, 36)]
+        draw.polygon(tail, fill=edge)
+        draw.polygon([(13, 32), (36, 27), (29+frame, 23), (51, 23),
+                      (58, 30), (54, 39), (42, 43), (28, 36)], fill=mid)
+        draw.polygon([(29, 32), (45, 27), (52, 27), (56, 31), (50, 38), (42, 39)], fill=core)
+    elif shape == "wall":
+        for i in range(5):
+            h = 12 + (i * 7 + frame * 4) % 17
+            flame(draw, 8+i*12, 39 + i%2*3, h, 6, (i+frame)%7-3, colors)
+    elif shape == "slash":
+        for step, color in enumerate(colors):
+            draw.arc((2+step*3, 5+step*2, 62-step*2, 59-step*2),
+                     265+frame*15, 361+frame*15, fill=color, width=4-step)
+    elif shape == "shield":
+        draw.polygon([(32, 7), (51, 14), (48, 38), (42, 48), (32, 56),
+                      (22, 48), (16, 38), (13, 14)], fill=edge, outline=mid, width=2)
+        draw.polygon([(32, 12), (45, 17), (42, 38), (32, 49),
+                      (22, 38), (19, 17)], fill="#26303c", outline=core)
+        star(draw, 32, 28, 8 + frame % 3, core)
+    elif shape in ("ring", "halo", "meteor", "rays"):
+        r = 24 + frame % 3
+        draw.ellipse((32-r, 32-r, 32+r, 32+r), outline="#98622d" if element == "fire" else edge, width=4)
+        draw.ellipse((35-r, 35-r, 29+r, 29+r), outline=mid)
+        for i in range(8):
+            a = i * math.tau/8 + frame*.07
+            x, y = int(32 + math.cos(a)*r), int(32 + math.sin(a)*r)
+            if shape == "ring":
+                flame(draw, x, y, 5+(i+frame)%5, 3, 1, colors)
+            else:
+                star(draw, x, y, 3 + (i+frame)%3, core)
+        if shape == "meteor":
+            flame(draw, 32, 43, 30+frame, 9, 6, colors)
+        if shape == "rays":
+            star(draw, 32, 32, 14, core)
+    elif shape in ("plume", "vanish"):
+        for i in range(7):
+            x = 12+i*7
+            h = (29 - abs(3-i)*5) + (frame+i)%6
+            if shape == "vanish" and element == "dust":
+                draw.ellipse((x-5, 33-i%4-frame, x+7, 39+frame//2), fill=edge, outline=mid)
+            else:
+                flame(draw, x, 46 - frame, h, 4, frame-i, colors)
+    for i in range(12):
+        a = rng.random() * math.tau
+        speed = rng.uniform(5, 27)
+        x, y = 32 + math.cos(a)*(speed + 4*t), 32 + math.sin(a)*(speed + t)
+        if (i + frame) % 4:
+            draw.rectangle((x, y, x+(i%3 == 0), y+1), fill=mid if i % 3 else core)
+    return img
+
+def export(img, name):
+    for path in (runtime, review):
+        img.save(path / name, optimize=True)
+
+for stage in ("cast", "area", "impact"):
+    sheet = Image.new("RGBA", (cell*frames, cell*len(skills)))
+    for row, skill in enumerate(skills):
+        for frame in range(frames):
+            sheet.paste(paint(skill, stage, frame), (frame*cell, row*cell))
+    export(sheet, f"{stage}.png")
+
+icons = Image.new("RGBA", (cell, cell*len(skills)))
+for row, skill in enumerate(skills):
+    badge = Image.new("RGBA", (cell, cell))
+    draw = ImageDraw.Draw(badge)
+    edge, mid, _ = palettes[skills[skill][0]]
+    draw.rectangle((0, 0, 63, 63), fill="#201d24")
+    draw.polygon([(4, 11), (11, 4), (52, 4), (59, 11), (59, 52),
+                  (52, 59), (11, 59), (4, 52)], fill="#372922", outline=edge)
+    draw.line((12, 6, 51, 6), fill=mid)
+    badge.alpha_composite(paint(skill, "area", 2))
+    icons.paste(badge, (0, row*cell))
+export(icons, "icons.png")
+export(icons.resize((32, 32 * len(skills)), Image.Resampling.NEAREST), "icons-32.png")
+(root / "shared/data/combat-fx.json").write_text(json.dumps({
+    "cell": cell, "frames": frames, "rows": list(skills),
+    "particles": {name: {"count": 7, "life": 260, "speed": [24, 100], "ramp": list(colors)}
+                  for name, colors in palettes.items()},
+    "elements": {name: spec[0] for name, spec in skills.items()},
+}, indent=2) + "\n")

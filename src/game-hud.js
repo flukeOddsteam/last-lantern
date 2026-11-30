@@ -1,0 +1,210 @@
+import {
+  ART,
+  BALANCE,
+  CYCLE_SECONDS,
+  HEARTHHOLD,
+  SKILLS,
+  WHISPERWOOD,
+} from "@last-lantern/shared";
+import fx from "../shared/data/combat-fx.json";
+
+const $ = (id) => document.getElementById(id);
+
+export function gameHud(artRoot, text, sendCombat) {
+  const cooldowns = new Map();
+  let slots = [];
+  let animation;
+  const mapCanvas = $("minimap");
+  const ctx = mapCanvas.getContext("2d");
+  const track = (id, value, max) => {
+    const meter = $(id);
+    meter.max = max;
+    meter.value = Math.floor(value);
+    if (meter.nextElementSibling)
+      meter.nextElementSibling.textContent = `${Math.floor(value)}/${max}`;
+  };
+
+  function paintButton(button, id, title, key, action, passive) {
+    const art = document.createElement("span");
+    art.className = "skill-art";
+    art.style.setProperty(
+      "--icon",
+      `url("${new URL("combat/icons.png", artRoot)}")`,
+    );
+    art.style.setProperty(
+      "--small-icon",
+      `url("${new URL("combat/icons-32.png", artRoot)}")`,
+    );
+    art.style.backgroundPositionY = `${(fx.rows.indexOf(id) / (fx.rows.length - 1)) * 100}%`;
+    const sweep = document.createElement("span");
+    sweep.className = "cooldown-sweep";
+    const count = document.createElement("span");
+    count.className = "cooldown-count";
+    const shortcut = document.createElement("kbd");
+    shortcut.className = "skill-key";
+    shortcut.textContent = key;
+    for (const child of [art, sweep, count, shortcut])
+      child.setAttribute("aria-hidden", "true");
+    button.replaceChildren(art, sweep, count, shortcut);
+    button.type = "button";
+    button.title = key ? `${title} · ${key}` : title;
+    button.setAttribute("aria-label", title);
+    button.disabled = passive;
+    button.dataset.passive = passive;
+    button.onclick = () => sendCombat(action);
+    return { button, count };
+  }
+
+  function cooldownFrame(now) {
+    for (const [slot, { until, duration }] of cooldowns) {
+      const item = slots[slot - 1];
+      const remaining = Math.max(0, until - now);
+      item.button.style.setProperty(
+        "--sweep",
+        `${(360 * remaining) / duration}deg`,
+      );
+      item.count.textContent = remaining > 0 ? Math.ceil(remaining / 1000) : "";
+      if (!remaining) {
+        item.button.disabled = false;
+        cooldowns.delete(slot);
+      }
+    }
+    animation = cooldowns.size
+      ? requestAnimationFrame(cooldownFrame)
+      : undefined;
+  }
+
+  return {
+    setup(job) {
+      cancelAnimationFrame(animation);
+      animation = undefined;
+      cooldowns.clear();
+      slots = SKILLS[job].map((skill, i) =>
+        paintButton(
+          document.createElement("button"),
+          skill.id,
+          text(skill.name, skill.thai),
+          skill.id === "unbreakable" ? "" : i + 1,
+          i + 1,
+          skill.id === "unbreakable",
+        ),
+      );
+      $("skills").replaceChildren(...slots.map(({ button }) => button));
+      paintButton(
+        $("attack"),
+        job === "Emberweaver" ? "magic" : "basic",
+        text("Attack", "โจมตี"),
+        "",
+        "basic",
+        false,
+      );
+      paintButton(
+        $("dodge"),
+        "dodge",
+        text("Dodge", "หลบ"),
+        "␣",
+        "dodge",
+        false,
+      );
+      $("target-frame").hidden = true;
+    },
+    cooldown(slot, duration) {
+      if (!slots[slot - 1] || !duration) return;
+      slots[slot - 1].button.disabled = true;
+      cooldowns.set(slot, { until: performance.now() + duration, duration });
+      animation ??= requestAnimationFrame(cooldownFrame);
+    },
+    portrait(source) {
+      const portrait = $("hud-portrait");
+      const context = portrait.getContext("2d");
+      context.clearRect(0, 0, portrait.width, portrait.height);
+      context.imageSmoothingEnabled = false;
+      context.drawImage(
+        source,
+        83,
+        66,
+        94,
+        94,
+        0,
+        0,
+        portrait.width,
+        portrait.height,
+      );
+    },
+    status(player, target) {
+      $("hero-name").textContent = player.name;
+      track("hero-hp", player.hp, player.maxHp);
+      track("hero-mp", player.mana, player.maxMana);
+      track("hero-stamina", player.stamina, BALANCE.stamina.max);
+      $("combat-resources").textContent =
+        player.job === "Emberweaver"
+          ? `${text("Heat", "ความร้อน")} ${player.heat}`
+          : `${text("Resolve", "ความมุ่งมั่น")} ${Math.floor(player.resolve)}`;
+      $("target-frame").hidden = !target;
+      $("target-frame").dataset.boss = !!target?.boss;
+      $("training-health").textContent = target
+        ? `${text(target.name, target.nameTh)}${target.phase === 2 ? " · II" : ""} · ${target.hp}/${target.maxHp}`
+        : "";
+      if (target) track("target-hp", target.hp, target.maxHp);
+      $("lantern-oil").textContent = player.zone
+        ? `${text("Oil", "น้ำมัน")} ${player.oil}`
+        : "";
+    },
+    map(player, state) {
+      const cycle = state.cycle ?? 0;
+      const minutes = (360 + Math.floor((cycle * 1440) / CYCLE_SECONDS)) % 1440;
+      $("world-clock").textContent =
+        `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+      $("lantern-level").textContent =
+        `${text("Lantern Lv.", "ระดับโคม")} ${HEARTHHOLD.lanternLevel}`;
+      const { width, height } = mapCanvas;
+      const map = WHISPERWOOD[player.zone - 1];
+      const scale = 1 / (map ? 9 : 15);
+      const x = (world) => Math.round((world - player.x) * scale + width / 2);
+      const y = (world) => Math.round((world - player.y) * scale + height / 2);
+      const mark = (point, color, size) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(x(point.x) - size / 2, y(point.y) - size / 2, size, size);
+      };
+      ctx.fillStyle = "#14211f";
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#284438";
+      ctx.fillRect(
+        x(0),
+        y(0),
+        scale * (map?.width ?? HEARTHHOLD.columns * ART.tile),
+        scale * (map?.height ?? HEARTHHOLD.rows * ART.tile),
+      );
+      if (map) {
+        ctx.strokeStyle = "#877052";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(x(map.west.x), y(map.middle));
+        ctx.lineTo(x(map.east.x), y(map.middle));
+        ctx.stroke();
+        for (const feature of map.features) {
+          ctx.fillStyle = feature.kind === "water" ? "#39646a" : "#4b5844";
+          ctx.fillRect(
+            x(feature.x),
+            y(feature.y),
+            feature.w * scale,
+            feature.h * scale,
+          );
+        }
+        mark(map.west, "#eac778", 5);
+        if (player.zone < WHISPERWOOD.length) mark(map.east, "#eac778", 5);
+        const post = state.woodland?.get(`${player.zone}:post`);
+        mark(map.post, post?.until > Date.now() ? "#ffe2a2" : "#bdae7d", 5);
+        for (const mob of state.monsters?.values() ?? [])
+          if (mob.zone === player.zone && mob.hp && !mob.hidden)
+            mark(mob, "#d47c71", mob.kind === "grandmother-bark" ? 8 : 3);
+      } else {
+        for (const place of HEARTHHOLD.landmarks)
+          mark(place, place.kind === "lantern" ? "#ffe2a2" : "#aa8664", 7);
+      }
+      mark(player, "#fff3d0", 5);
+      ctx.strokeStyle = "#fff3d0";
+      ctx.strokeRect(width / 2 - 4.5, height / 2 - 4.5, 9, 9);
+    },
+  };
+}

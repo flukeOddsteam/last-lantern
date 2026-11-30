@@ -1,0 +1,30 @@
+{
+  "frame": 96,
+  "baseline": 92,
+  "clips": {
+    "idle": {
+      "frames": 4,
+      "fps": 5
+    },
+    "move": {
+      "frames": 6,
+      "fps": 11
+    },
+    "attack": {
+      "frames": 6,
+      "fps": 10
+    },
+    "hit": {
+      "frames": 2,
+      "fps": 10
+    },
+    "death": {
+      "frames": 6,
+      "fps": 9
+    },
+    "spawn": {
+      "frames": 4,
+      "fps": 9
+    }
+  }
+}

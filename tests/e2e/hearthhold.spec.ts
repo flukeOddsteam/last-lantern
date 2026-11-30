@@ -1,10 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
+import { DatabaseSync } from "node:sqlite";
+import { WHISPERWOOD, WOOD_GATE } from "../../shared/whisperwood";
 
 async function create(page: Page, name: string) {
   await page.locator("#create [name=name]").fill(name);
   await page.locator("#create [name=hair]").selectOption("2");
   await page.getByRole("button", { name: "Create and enter" }).click();
-  await expect(page.locator("#game canvas:not(.light-layer)")).toBeVisible();
+  await expect(
+    page.locator("#game canvas:not(.light-layer, .combat-layer)"),
+  ).toBeVisible();
   await expect(page.locator("#game")).toHaveAttribute("aria-label", /online/);
 }
 
@@ -203,7 +207,7 @@ test("landscape touch client enters the hub with a native-resolution canvas", as
       page.getByRole("button", { name: "Move right" }),
     ).toBeVisible();
     const viewport = await page
-      .locator("#game canvas:not(.light-layer)")
+      .locator("#game canvas:not(.light-layer, .combat-layer)")
       .evaluate((node) => {
         const canvas = node as HTMLCanvasElement;
         return {
@@ -239,7 +243,7 @@ test("both starter classes can use server-authoritative training combat", async 
   await expect(page.locator("#training-health")).not.toContainText("480/480");
   await expect(page.locator("#combat-resources")).toContainText("Heat 10");
   await page.getByRole("button", { name: "Dodge", exact: true }).click();
-  await expect(page.locator("#combat-resources")).toContainText("Stamina 75");
+  await expect(page.locator("#hero-stamina")).toHaveJSProperty("value", 75);
 
   const friend = await browser.newContext();
   try {
@@ -261,5 +265,159 @@ test("both starter classes can use server-authoritative training combat", async 
     );
   } finally {
     await friend.close();
+  }
+});
+test("enter Whisperwood and cast at its monsters in daylight and darkness", async ({
+  page,
+  request,
+}) => {
+  const api = "http://localhost:27568/api";
+  const email = "whisperwood-review@example.com";
+  const password = "whisperwood-browser-fixture";
+  let response = await request.post(`${api}/auth/register`, {
+    data: { email, password },
+  });
+  if (response.status() !== 201)
+    response = await request.post(`${api}/auth/login`, {
+      data: { email, password },
+    });
+  expect(response.ok()).toBe(true);
+  const { accessToken, refreshToken, account } = await response.json();
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const name = `Wick ${Date.now().toString(36)}`;
+  const creation = await request.post(`${api}/characters`, {
+    headers,
+    data: {
+      name,
+      job: "Emberweaver",
+      race: "Dracari",
+      appearance: {
+        body: "A",
+        hairstyle: 0,
+        hair: 0,
+        skin: 0,
+        eyes: 0,
+        outfit: 0,
+      },
+    },
+  });
+  expect(creation.status()).toBe(201);
+  const { character } = await creation.json();
+  const db = new DatabaseSync("server/prisma/playwright.db");
+  try {
+    db.prepare('UPDATE "Account" SET "verifiedAt" = ? WHERE id = ?').run(
+      new Date().toISOString(),
+      account.id,
+    );
+    db.prepare('UPDATE "Character" SET x = ?, y = ? WHERE id = ?').run(
+      WOOD_GATE.x,
+      WOOD_GATE.y,
+      character.id,
+    );
+  } finally {
+    db.close();
+  }
+  const phase = async (value: string) => {
+    const result = await request.post(`${api}/admin/commands`, {
+      headers,
+      data: { command: `/time ${value}` },
+    });
+    expect(result.status()).toBe(200);
+    await expect(page.locator("#world-time")).toHaveText(
+      new RegExp(value, "i"),
+    );
+  };
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(
+    (token) => sessionStorage.setItem("last-lantern.refresh", token),
+    refreshToken,
+  );
+  await page.goto("/play.html");
+  await page.getByRole("button", { name: `${name} · Emberweaver` }).click();
+  await expect(page.locator("#loading")).toBeHidden();
+  await phase("day");
+  await page.keyboard.press("KeyE");
+  await expect(page.locator("#map-name")).toHaveText("1-1 · Lantern Gate Path");
+  await page.keyboard.down("ArrowRight");
+  await expect(page.locator("#training-health")).toContainText("Moss Slime", {
+    timeout: 6000,
+  });
+  await page.waitForTimeout(970);
+  await page.keyboard.up("ArrowRight");
+
+  await page.keyboard.press("KeyE");
+  const post = page.getByRole("dialog", { name: "Lantern Post" });
+  await expect(post).toBeVisible();
+  await expect(post.getByRole("button", { name: /Light post/ })).toBeDisabled();
+  await expect(
+    post.getByText("Light this post to use it for travel."),
+  ).toBeVisible();
+  await post.getByRole("button", { name: "Close" }).click();
+  await expect(page.locator("#world-clock")).toHaveText(/\d{2}:\d{2}/);
+
+  const bolt = page.getByRole("button", { name: /Ember Bolt/ });
+  const curtain = page.locator("#game .light-layer");
+  for (const time of ["day", "night"]) {
+    if (time === "night") await phase(time);
+    const before = await page.locator("#training-health").textContent();
+    await expect(bolt).toBeEnabled();
+    await bolt.click();
+    await expect(bolt).toBeDisabled();
+    if (process.env.WHISPERWOOD_CAPTURE === "1" && time === "day") {
+      await page.waitForTimeout(105);
+      await page.screenshot({
+        path: "docs/screenshots/whisperwood-day-combat.png",
+      });
+    }
+    await expect(page.locator("#training-health")).not.toHaveText(before ?? "");
+    await expect(curtain).toBeVisible();
+    if (process.env.WHISPERWOOD_CAPTURE === "1" && time === "night") {
+      await page.waitForTimeout(82);
+      await page.screenshot({
+        path: `docs/screenshots/whisperwood-${time}-combat.png`,
+      });
+    }
+  }
+  if (process.env.WHISPERWOOD_CAPTURE === "1") {
+    await page.getByRole("button", { name: "Leave world" }).click();
+    await expect(
+      page.getByRole("button", { name: `${name} · Emberweaver` }),
+    ).toBeVisible();
+    const position = WHISPERWOOD[9].eventPoint;
+    const db = new DatabaseSync("server/prisma/playwright.db");
+    try {
+      db.prepare(
+        'UPDATE "Character" SET map = ?, x = ?, y = ? WHERE id = ?',
+      ).run("1-10", position.x - 195, position.y + 32, character.id);
+    } finally {
+      db.close();
+    }
+    await page.getByRole("button", { name: `${name} · Emberweaver` }).click();
+    await expect(page.locator("#map-name")).toHaveText("1-10 · Elder Stump");
+    await expect(page.locator("#training-health")).toContainText(
+      "Grandmother Bark",
+    );
+    await bolt.click();
+    await expect(page.locator("#combat-resources")).toContainText("Heat 10");
+    await page.waitForFunction(() => {
+      const overlay =
+        document.querySelector<HTMLCanvasElement>(".combat-layer");
+      if (!overlay) return false;
+      const pixels = overlay
+        .getContext("2d")!
+        .getImageData(410, 380, 510, 200).data;
+      for (let i = 0; i < pixels.length; i += 4)
+        if (
+          pixels[i] === 255 &&
+          pixels[i + 1] === 97 &&
+          pixels[i + 2] === 75 &&
+          pixels[i + 3] === 255
+        )
+          return true;
+      return false;
+    });
+    await page.screenshot({
+      path: "docs/screenshots/whisperwood-grandmother-bark.png",
+    });
   }
 });

@@ -1,5 +1,6 @@
 import balance from "./data/balance.json" with { type: "json" };
 import skillData from "./data/skills.json" with { type: "json" };
+import type { Point } from "./whisperwood.js";
 
 export const BALANCE = balance;
 export const SKILLS = skillData;
@@ -17,6 +18,20 @@ export const FACING_VECTOR = {
   right: [1, 0],
 } as const;
 export type CombatFacing = keyof typeof FACING_VECTOR;
+
+export function telegraphRadii(radius: number) {
+  return { radiusX: radius, radiusY: radius * 0.68 };
+}
+
+export function insideTelegraph(
+  point: Point,
+  marker: Point & { radius: number },
+) {
+  const { radiusX, radiusY } = telegraphRadii(marker.radius);
+  const dx = (point.x - marker.x) / radiusX;
+  const dy = (point.y - marker.y) / radiusY;
+  return dx * dx + dy * dy <= 1;
+}
 
 export function combatStats(job: Job, level: number) {
   const stats = balance.classes[job];

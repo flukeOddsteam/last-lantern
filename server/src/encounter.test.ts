@@ -84,7 +84,13 @@ test("Emberweaver spends mana, gains heat, and hits only after the meteor warnin
     vi.setSystemTime(1000);
     const { dummy, fighter, encounter, emit } = practice("Emberweaver");
     encounter.act(fighter, 1);
+    expect(dummy.hp).toBe(dummy.maxHp);
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({ skill: "bolt", stage: "projectile" }),
+    );
+    vi.advanceTimersByTime(240);
     const after = dummy.hp;
+    expect(after).toBeLessThan(dummy.maxHp);
     expect(fighter.heat).toBe(10);
     expect(fighter.mana).toBe(fighter.maxMana - 8);
     encounter.act(fighter, 1, 1300);

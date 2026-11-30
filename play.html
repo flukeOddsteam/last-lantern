@@ -88,17 +88,39 @@
       </form>
     </dialog>
     <section id="world-panel" hidden>
-      <output id="world-time" aria-label="Hearthhold time">Day</output>
       <div id="game" aria-label="Hearthhold game view"></div>
-      <aside id="combat-panel" aria-label="Training and combat">
-        <p><strong id="combat-resources"></strong></p>
-        <p><output id="training-health" aria-label="Training dummy health"></output></p>
-        <div class="combat-actions">
-          <button id="attack" type="button">Attack</button>
-          <button id="dodge" type="button">Dodge</button>
-          <div id="skills" aria-label="Class skills"></div>
+      <aside class="hero-frame hud-frame" aria-label="Character">
+        <canvas id="hud-portrait" width="64" height="64" aria-hidden="true"></canvas>
+        <div class="hero-stats">
+          <strong id="hero-name"></strong>
+          <div class="resource health"><span>HP</span><progress id="hero-hp" aria-label="HP"></progress><output></output></div>
+          <div class="resource mana"><span>MP</span><progress id="hero-mp" aria-label="MP"></progress><output></output></div>
+          <div class="resource stamina"><span>STA</span><progress id="hero-stamina" aria-label="Stamina"></progress><output></output></div>
+          <output id="combat-resources"></output>
         </div>
       </aside>
+      <aside id="target-frame" class="hud-frame" aria-label="Target" hidden>
+        <output id="training-health" aria-label="Target health"></output>
+        <progress id="target-hp" aria-label="Target HP"></progress>
+      </aside>
+      <aside class="map-frame hud-frame" aria-label="Minimap">
+        <strong id="map-name"></strong>
+        <canvas id="minimap" width="174" height="100" aria-label="Nearby terrain and landmarks"></canvas>
+        <div class="map-clock"><output id="world-time" aria-label="World phase">Day</output><time id="world-clock"></time></div>
+        <div class="map-clock"><output id="lantern-level"></output><output id="lantern-oil"></output></div>
+      </aside>
+      <nav class="hotbar hud-frame" aria-label="Combat actions">
+        <button id="attack" type="button"></button>
+        <div id="skills" aria-label="Class skills"></div>
+        <button id="dodge" type="button"></button>
+      </nav>
+      <dialog id="lantern-post-dialog" class="hud-frame" aria-labelledby="lantern-post-title">
+        <h2 id="lantern-post-title" data-th="เสาโคม">Lantern Post</h2>
+        <p id="post-status"></p>
+        <button type="button" id="light-post" data-th="จุดโคม · น้ำมัน 5">Light post · 5 oil</button>
+        <div id="post-destinations"></div>
+        <button type="button" data-close="lantern-post-dialog" data-th="ปิด">Close</button>
+      </dialog>
       <div class="world-hud">
       <div class="world-actions">
         <div class="touch" aria-label="Movement">

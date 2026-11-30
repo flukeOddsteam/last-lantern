@@ -9,6 +9,7 @@ export const CLASSES = ["Lanternguard", "Emberweaver"] as const;
 export const PALETTE_SLOTS = ["hair", "skin", "eyes", "outfit"] as const;
 
 export const HEARTHHOLD = {
+  lanternLevel: 3,
   columns: 40,
   rows: 34,
   spawn: { x: 832, y: 768 },
@@ -214,5 +215,9 @@ export {
   FACING_VECTOR,
   combatStats,
   damage,
+  insideTelegraph,
+  telegraphRadii,
 } from "./combat.js";
 export type { Job, CombatFacing } from "./combat.js";
+
+export * from "./whisperwood.js";
