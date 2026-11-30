@@ -46,3 +46,7 @@ Whisperwood uses the approved monster key-pose designs. The runtime cels use nea
 ## Spec 10 replacement animation sheets
 
 Whisperwood’s nine actor designs now have generated frame-by-frame move-sets. Grandmother Bark has separate phase sheets and Twig Sprite has a separately drawn left-facing wand hand. [Generated sheets](docs/art/concepts/whisperwood-motion/) · [Palette-locked atlases](docs/art/whisperwood/) · [Per-clip GIFs](docs/art/previews/whisperwood/)
+
+## Phase 2 item art
+
+[Progression item icon sheet](docs/art/progression-items.png) · [32 px runtime icons](public/art/items/)

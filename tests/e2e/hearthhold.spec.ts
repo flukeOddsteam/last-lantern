@@ -307,6 +307,7 @@ test("both starter classes can use server-authoritative training combat", async 
   await page.getByRole("button", { name: "Bag", exact: true }).click();
   const bag = page.getByRole("dialog", { name: "Bag" });
   await bag.getByRole("button", { name: "Healing potion ×3" }).click();
+  await bag.getByRole("button", { name: "Use", exact: true }).click();
   await expect(
     bag.getByRole("button", { name: "Healing potion ×2" }),
   ).toBeVisible();

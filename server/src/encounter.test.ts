@@ -129,3 +129,22 @@ test("dodge spends stamina and prevents a scheduled hit during the invulnerable 
     vi.useRealTimers();
   }
 });
+
+test("respawn grants exactly three seconds of immunity even after a missed tick", () => {
+  const { fighter, encounter, emit } = practice("Lanternguard");
+  expect(encounter.receive(fighter, 1000, fighter.x, fighter.y, 1000)).toBe(
+    true,
+  );
+  expect(fighter.hp).toBe(0);
+  encounter.tick([fighter], 2199);
+  expect(fighter.hp).toBe(0);
+  encounter.tick([fighter], 2500);
+  expect(fighter.hp).toBe(fighter.maxHp);
+  expect(emit).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: "protected", duration: 3000 }),
+  );
+  expect(encounter.receive(fighter, 20, fighter.x, fighter.y, 5499)).toBe(
+    false,
+  );
+  expect(encounter.receive(fighter, 20, fighter.x, fighter.y, 5500)).toBe(true);
+});

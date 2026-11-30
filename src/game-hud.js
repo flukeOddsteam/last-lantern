@@ -6,6 +6,7 @@ import {
   HEARTHHOLD,
   SKILLS,
   WHISPERWOOD,
+  xpNeeded,
 } from "@last-lantern/shared";
 import { traceWoodlandTrail } from "./scenery.js";
 import fx from "../shared/data/combat-fx.json";
@@ -153,6 +154,14 @@ export function gameHud(artRoot, text, sendCombat) {
     status(player, target) {
       $("hero-name").textContent = player.name;
       $("hero-level").textContent = player.level;
+      const experience = $("hero-xp");
+      const next = xpNeeded(player.level);
+      experience.hidden = !next;
+      experience.max = next || 1;
+      experience.value = player.experience ?? 0;
+      experience.title = next
+        ? `${experience.value} / ${next} XP`
+        : text("Max level", "ถึงระดับสูงสุด");
       $("potion-count").textContent = player.potions ?? 0;
       $("potion").disabled = !player.potions || player.hp >= player.maxHp;
       for (const [index, skill] of skillList.entries()) {
@@ -169,6 +178,9 @@ export function gameHud(artRoot, text, sendCombat) {
             ]
           : undefined,
         player.guarding ? ["guard", text("Guarding", "ตั้งรับ")] : undefined,
+        player.protectedUntil > Date.now()
+          ? ["light", text("Respawn protection", "คุ้มกันหลังเกิดใหม่")]
+          : undefined,
       ].filter(Boolean);
       const labels = buffs.map(([, label]) => label).join(",");
       if (labels !== buffState) {
@@ -226,16 +238,31 @@ export function gameHud(artRoot, text, sendCombat) {
           `+ ${event.amount} Lantern Oil`,
           `+ น้ำมันโคม ${event.amount}`,
         );
+      else if (event.kind === "level-up")
+        label = text(`Level ${event.level} reached!`, `ถึงระดับ ${event.level}!`);
+      else if (event.kind === "item-loot" && event.label)
+        label = `+ ${event.label}`;
       else if (event.combo > 1)
         label = text(`${event.combo}× Combo`, `คอมโบ ${event.combo}×`);
       if (!label) return;
       const feed = $("combat-feed");
+      if (
+        !feed.hidden &&
+        feed.dataset.kind === "level-up" &&
+        event.kind !== "level-up"
+      )
+        return;
+      feed.dataset.kind = event.kind;
+      feed.dataset.rarity = event.rarity ?? "";
       feed.textContent = label;
       feed.hidden = false;
       clearTimeout(feedTimer);
-      feedTimer = setTimeout(() => {
-        feed.hidden = true;
-      }, 1350);
+      feedTimer = setTimeout(
+        () => {
+          feed.hidden = true;
+        },
+        event.kind === "level-up" ? 2200 : 1350,
+      );
     },
     map(player, state, objective) {
       const cycle = state.cycle ?? 0;

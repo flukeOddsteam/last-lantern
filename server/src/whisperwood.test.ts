@@ -1,6 +1,11 @@
 import { MapSchema } from "@colyseus/schema";
 import { expect, test } from "vitest";
-import { WHISPERWOOD, WOOD_GATE, forestWalkable } from "@last-lantern/shared";
+import {
+  HEARTHHOLD,
+  WHISPERWOOD,
+  WOOD_GATE,
+  forestWalkable,
+} from "@last-lantern/shared";
 import { Monster, Whisperwood, WoodlandObject } from "./whisperwood.js";
 import { PracticeEncounter, type Event } from "./encounter.js";
 
@@ -16,6 +21,7 @@ function fixture() {
     session: "player",
     online: true,
     zone: 0,
+    checkpoint: 0,
     oil: 5,
     ...WOOD_GATE,
     job: "Emberweaver" as const,
@@ -130,7 +136,10 @@ test("gather nodes deplete and lit posts offer a teleport and respawn checkpoint
   Object.assign(player, first.east);
   expect(forest.postMenu(player)).toBeUndefined();
   forest.respawn(player);
-  expect(player.x).toBe(first.post.x);
+  expect(player).toMatchObject({ ...second.post, zone: 2 });
+  player.checkpoint = 0;
+  forest.respawn(player);
+  expect(player).toMatchObject({ ...HEARTHHOLD.spawn, zone: 0 });
 });
 
 test("skills hit field monsters and nighttime triggers events and both boss phases", () => {

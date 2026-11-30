@@ -5,7 +5,7 @@ import {
   type Response,
 } from "express";
 import { z } from "zod";
-import { CLASSES, HEARTHHOLD, RACES } from "@last-lantern/shared";
+import { BALANCE, CLASSES, HEARTHHOLD, RACES } from "@last-lantern/shared";
 import type { PrismaClient } from "../generated/client.js";
 import { Prisma } from "../generated/client.js";
 import type { accountAuth } from "./auth.js";
@@ -67,6 +67,7 @@ export function characterRoutes(
         data: {
           ...parsed.data,
           accountId: account.id,
+          gold: BALANCE.progression.starterGold,
           ...HEARTHHOLD.spawn,
         },
         select: fields,

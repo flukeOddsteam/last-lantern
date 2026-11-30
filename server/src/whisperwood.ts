@@ -5,6 +5,7 @@ import {
   WORLD_ACTOR_SCALE,
   WOOD_GATE,
   forestWalkable,
+  HEARTHHOLD,
   insideTelegraph,
   type MonsterKind,
   type Point,
@@ -21,6 +22,7 @@ export class Monster extends Schema {
     return standingHeight * scale * WORLD_ACTOR_SCALE;
   }
   zone = 0;
+  level = 1;
   kind: MonsterKind = "moss-slime";
   x = 0;
   y = 0;
@@ -47,6 +49,7 @@ export class Monster extends Schema {
 }
 defineTypes(Monster, {
   zone: "uint8",
+  level: "uint8",
   kind: "string",
   x: "float32",
   y: "float32",
@@ -121,9 +124,15 @@ export class Whisperwood {
     position: Point,
     temporary = false,
   ) {
+    const map = WHISPERWOOD[zone - 1];
+    const level =
+      kind === "grandmother-bark" || kind === map.monsters[1]
+        ? map.levels[1]
+        : map.levels[0];
     const monster = new Monster().assign({
       id: String(++this.serial),
       zone,
+      level,
       kind,
       ...position,
       temporary,
@@ -148,6 +157,21 @@ export class Whisperwood {
     mob.lastHitBy = "";
     mob.focus = "";
     mob.phase = 1;
+  }
+
+  rewardOil(victor: Explorer, mob: Monster) {
+    victor.defeats = (victor.defeats ?? 0) + 1;
+    if (!mob.night) return;
+    const oil = mob.kind === "grandmother-bark" ? 15 : 1;
+    victor.oil += oil;
+    this.emit({
+      owner: victor.session,
+      zone: mob.zone,
+      kind: "loot",
+      x: mob.x,
+      y: mob.y,
+      amount: oil,
+    });
   }
 
   target(player: Fighter) {
@@ -188,13 +212,11 @@ export class Whisperwood {
   }
 
   respawn(player: Fighter) {
-    const map = WHISPERWOOD[(player.zone ?? 0) - 1];
-    if (!map) return;
-    const post = this.objects.get(`${player.zone}:post`);
-    Object.assign(
-      player,
-      (post?.until ?? 0) > Date.now() ? map.post : map.west,
-    );
+    const checkpoint = player.checkpoint ?? 0;
+    const map = WHISPERWOOD[checkpoint - 1];
+    player.zone = map ? checkpoint : 0;
+    player.targetId = "";
+    Object.assign(player, map?.post ?? HEARTHHOLD.spawn);
   }
 
   portal(player: Explorer, direction: string) {
@@ -267,6 +289,7 @@ export class Whisperwood {
   private rememberPost(player: Explorer) {
     const posts = this.checkpoints.get(player.id) ?? new Set<number>();
     posts.add(player.zone);
+    player.checkpoint = player.zone;
     this.checkpoints.set(player.id, posts);
   }
 
@@ -468,25 +491,6 @@ export class Whisperwood {
         if (mob.pose !== "death") {
           mob.pose = "death";
           mob.death = now;
-          const victor = players.find(
-            (player) =>
-              player.session === mob.lastHitBy && player.zone === mob.zone,
-          );
-          if (victor) {
-            victor.defeats = (victor.defeats ?? 0) + 1;
-            if (mob.night) {
-              const oil = mob.kind === "grandmother-bark" ? 15 : 1;
-              victor.oil += oil;
-              this.emit({
-                owner: victor.session,
-                zone: mob.zone,
-                kind: "loot",
-                x: mob.x,
-                y: mob.y,
-                amount: oil,
-              });
-            }
-          }
         }
         if (now - mob.death >= 900 && mob.temporary) this.mobs.delete(id);
         else if (now - mob.death >= 16_000 && !mob.temporary) this.reset(mob);
@@ -679,7 +683,17 @@ export class Whisperwood {
           )
         )
           continue;
-        if (!combat.receive(player, damage, origin.x, origin.y)) continue;
+        if (
+          !combat.receive(
+            player,
+            damage,
+            origin.x,
+            origin.y,
+            Date.now(),
+            ["spore-cap", "treeling", "grandmother-bark"].includes(mob.kind),
+          )
+        )
+          continue;
         if (mob.kind === "creek-toad") {
           const x = (player.x + origin.x) / 2;
           const y = (player.y + origin.y) / 2;
@@ -694,7 +708,7 @@ export class Whisperwood {
                 player.zone === mob.zone &&
                 insideTelegraph(player, markers[0])
               )
-                combat.receive(player, 5, origin.x, origin.y);
+                combat.receive(player, 5, origin.x, origin.y, Date.now(), true);
             });
       }
     });

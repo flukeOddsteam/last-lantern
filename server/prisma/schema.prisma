@@ -47,6 +47,14 @@ model Character {
   appearance Json
   level      Int         @default(1)
   experience Int         @default(0)
+  attributes Json?
+  autoAssign Boolean     @default(false)
+  provisioned Boolean    @default(false)
+  gold       Int         @default(45)
+  oil        Int         @default(0)
+  checkpoint Int         @default(0)
+  respawnPending Boolean @default(false)
+  protectedUntil Float @default(0)
   map        String      @default("hearthhold")
   x          Int         @default(640)
   y          Int         @default(480)

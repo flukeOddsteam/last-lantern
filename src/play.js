@@ -1,12 +1,15 @@
 import "./play.css";
 import "./world-hud.css";
+import "./progression.css";
 import { Client } from "@colyseus/sdk";
 import {
   HAIRSTYLES,
   WHISPERWOOD,
   PALETTE_SLOTS,
   characterArtwork,
+  isVendor,
 } from "@last-lantern/shared";
+import { progressionUi } from "./progression-ui.js";
 import { journal } from "./journal.js";
 import { gameHud } from "./game-hud.js";
 import { hairTextures } from "./hairstyles.js";
@@ -179,6 +182,10 @@ function stash(session) {
 function show(id) {
   if (id !== "world-panel" && $("lantern-post-dialog").open)
     $("lantern-post-dialog").close();
+  if (id !== "world-panel") {
+    progression.reset();
+    if ($("journal-dialog").open) $("journal-dialog").close();
+  }
   document.body.classList.toggle("in-world", id === "world-panel");
   for (const panel of ["entry", "characters", "world-panel"])
     $(panel).hidden = panel !== id;
@@ -249,6 +256,12 @@ async function enter(character) {
     room.onMessage("lantern-post", (menu) => {
       if (room === connection) showPostMenu(menu);
     });
+    room.onMessage("progress", (progress) => {
+      if (room === connection) progression.update(progress);
+    });
+    room.onMessage("shop", (vendor) => {
+      if (room === connection) progression.openShop(vendor);
+    });
     room.onMessage("notice", (value) => {
       announce(value);
       chime();
@@ -264,6 +277,7 @@ async function enter(character) {
     });
     show("world-panel");
     hud.setup(character.job);
+    progression.character(character.job);
     $("map-name").textContent = text("Hearthhold", "เฮิร์ทโฮลด์");
     $("leave").setAttribute(
       "aria-label",
@@ -277,6 +291,7 @@ async function enter(character) {
           ? `${map.id} · ${text(map.name, map.nameTh)}`
           : text("Hearthhold", "เฮิร์ทโฮลด์");
         if ($("lantern-post-dialog").open) $("lantern-post-dialog").close();
+        progression.closeShop();
         $("leave").setAttribute(
           "aria-label",
           map
@@ -287,7 +302,10 @@ async function enter(character) {
         $("talk").hidden = true;
       },
       onCombatState: hud.status,
-      onPortrait: hud.portrait,
+      onPortrait(source) {
+        hud.portrait(source);
+        progression.portrait(source);
+      },
       onMinimap(local, state) {
         hud.map(local, state, diary.update(local, state));
       },
@@ -320,6 +338,10 @@ async function enter(character) {
       },
       settings: () => settings,
       onNpc: (name, line, id) => {
+        if (isVendor(id)) {
+          room?.send("progress", { kind: "shop", vendor: id });
+          return;
+        }
         $("npc-name").textContent = name;
         $("npc-line").textContent = text(line, thaiDialogue[id] ?? line);
         $("npc-portrait").src = new URL(
@@ -348,6 +370,7 @@ async function enter(character) {
         );
       },
       onReady: () => {
+        connection.send("progress", { kind: "read" });
         $("loading").hidden = true;
         feedback("");
       },
@@ -421,10 +444,17 @@ const hud = gameHud(artRoot, text, sendCombat);
 const sendPotion = () => {
   if (room?.connection.isOpen) room.send("potion");
 };
-const diary = journal(artRoot, text, {
-  potion: sendPotion,
-  emote: (action) => room?.send("emote", action),
+const progression = progressionUi(artRoot, text, (action) => {
+  if (room?.connection.isOpen) room.send("progress", action);
 });
+const diary = journal(
+  artRoot,
+  text,
+  {
+    emote: (action) => room?.send("emote", action),
+  },
+  progression,
+);
 function glyph(node, icon) {
   node.dataset.icon = icon;
   node.style.setProperty(

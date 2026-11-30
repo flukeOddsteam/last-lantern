@@ -33,5 +33,64 @@
       "wisdom": 8,
       "weaponPower": 12
     }
+  },
+  "progression": {
+    "maxLevel": 15,
+    "pointsPerLevel": 5,
+    "xpBase": 50,
+    "xpExponent": 2.2,
+    "xpLinear": 100,
+    "killBase": 8,
+    "killExponent": 1.6,
+    "overLevelPenalty": 0.1,
+    "minimumXpMultiplier": 0.1,
+    "underLevelBonus": 0.05,
+    "maximumUnderLevelBonus": 0.25,
+    "nightXpMultiplier": 1.4,
+    "lanternXpBonus": 0.02,
+    "lanternShopDiscount": 0.01,
+    "deathPenaltyLevel": 10,
+    "deathXpFraction": 0.01,
+    "protectionMs": 3000,
+    "bagSlots": 40,
+    "starterGold": 45,
+    "starterPotions": 3,
+    "dropRates": {
+      "common": 0.04,
+      "rare": 0.008,
+      "epic": 0.001
+    },
+    "bossDropRates": {
+      "rare": 1,
+      "epic": 0.25,
+      "legendary": 0.02
+    },
+    "autoAssign": {
+      "Lanternguard": ["STR", "VIT", "STR", "VIT", "AGI"],
+      "Emberweaver": ["INT", "WIS", "INT", "WIS", "VIT"]
+    },
+    "stats": {
+      "hpBase": 100,
+      "hpVit": 12,
+      "hpLevel": 15,
+      "mpBase": 50,
+      "mpWis": 8,
+      "mpInt": 3,
+      "mpLevel": 5,
+      "atkStr": 2,
+      "matkInt": 2.2,
+      "defVit": 1.2,
+      "mdefWis": 1.2,
+      "critBase": 5,
+      "critLuk": 0.3,
+      "critAgi": 0.1,
+      "critCap": 75,
+      "critDamageBase": 1.5,
+      "critDamageLuk": 0.005,
+      "speedAgi": 0.004,
+      "speedCap": 2,
+      "dodgeAgi": 0.15,
+      "dodgeCap": 40
+    }
   }
 }

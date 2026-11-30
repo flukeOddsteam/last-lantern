@@ -1,0 +1,176 @@
+{
+  "catalog": {
+    "healing-potion": {
+      "name": "Healing Potion",
+      "icon": "potion",
+      "description": "Restores 40% of maximum HP.",
+      "rarity": "common",
+      "stack": 20,
+      "effect": "heal",
+      "price": 8
+    },
+    "lantern-oil": {
+      "name": "Lantern Oil",
+      "icon": "oil",
+      "description": "Add a flask to your oil reserve for lighting lantern posts.",
+      "rarity": "common",
+      "stack": 30,
+      "effect": "oil",
+      "price": 5
+    },
+    "hearthhold-scroll": {
+      "name": "Hearthhold Scroll",
+      "icon": "scroll",
+      "description": "Returns you to Lantern Plaza in Hearthhold.",
+      "rarity": "common",
+      "stack": 10,
+      "effect": "recall",
+      "price": 18
+    },
+    "iron-sword": {
+      "name": "Ironwood Blade",
+      "icon": "sword",
+      "description": "A reliable blade from Ivo's forge.",
+      "rarity": "common",
+      "stack": 1,
+      "slot": "weapon",
+      "job": "Lanternguard",
+      "stats": { "atk": 18 },
+      "price": 24
+    },
+    "ember-staff": {
+      "name": "Hearthwood Staff",
+      "icon": "staff",
+      "description": "A copper-bound staff with a warm ember at its crown.",
+      "rarity": "common",
+      "stack": 1,
+      "slot": "weapon",
+      "job": "Emberweaver",
+      "stats": { "matk": 18 },
+      "price": 24
+    },
+    "watch-shield": {
+      "name": "Watch Shield",
+      "icon": "shield",
+      "description": "The round shield carried by Hearthhold's watch.",
+      "rarity": "common",
+      "stack": 1,
+      "slot": "offhand",
+      "stats": { "def": 6 },
+      "price": 18
+    },
+    "trail-coat": {
+      "name": "Trailkeeper Coat",
+      "icon": "coat",
+      "description": "Light armor stitched with a layer of soft bark.",
+      "rarity": "common",
+      "stack": 1,
+      "slot": "body",
+      "stats": { "def": 6, "mdef": 4, "VIT": 1 },
+      "price": 20
+    },
+    "trail-boots": {
+      "name": "Trailkeeper Boots",
+      "icon": "boots",
+      "description": "Stout soles for wet roots and twisting trails.",
+      "rarity": "common",
+      "stack": 1,
+      "slot": "feet",
+      "stats": { "def": 2, "AGI": 2 },
+      "price": 14
+    },
+    "moss-thread": {
+      "name": "Woodland Moss",
+      "icon": "moss",
+      "description": "A bundle of springy moss gathered in Whisperwood.",
+      "rarity": "common",
+      "stack": 50,
+      "price": 4
+    },
+    "briar-gloves": {
+      "name": "Briarhide Gloves",
+      "icon": "gloves",
+      "description": "Soft bramble leather keeps a sure grip in the rain.",
+      "rarity": "common",
+      "stack": 1,
+      "slot": "hands",
+      "stats": { "def": 3, "AGI": 2 },
+      "price": 16
+    },
+    "firefly-loop": {
+      "name": "Firefly Loop",
+      "icon": "ring",
+      "description": "A ring that glows at the edge of the lantern light.",
+      "rarity": "rare",
+      "stack": 1,
+      "slot": "ring",
+      "stats": { "AGI": 3, "LUK": 4 },
+      "price": 46
+    },
+    "gloam-mantle": {
+      "name": "Gloam Mantle",
+      "icon": "cape",
+      "description": "The mantle gathers a shimmer of violet shade.",
+      "rarity": "epic",
+      "stack": 1,
+      "slot": "cloak",
+      "stats": { "mdef": 11, "WIS": 5, "AGI": 3 },
+      "price": 100
+    },
+    "elderroot-amulet": {
+      "name": "Elderroot Amulet",
+      "icon": "amulet",
+      "description": "An amber heart from Grandmother Bark's roots.",
+      "rarity": "rare",
+      "stack": 1,
+      "slot": "neck",
+      "stats": { "VIT": 4, "WIS": 4 },
+      "price": 68
+    },
+    "heartfruit-charm": {
+      "name": "Heartfruit Charm",
+      "icon": "charm",
+      "description": "A living lantern-fruit, still bright after the fall.",
+      "rarity": "legendary",
+      "stack": 1,
+      "slot": "charm",
+      "stats": { "VIT": 7, "INT": 5, "STR": 5, "LUK": 4 },
+      "price": 220
+    }
+  },
+  "shops": {
+    "pip": {
+      "title": "Pip’s Provisions",
+      "description": "Supplies for the trail and a safe way home.",
+      "stock": ["healing-potion", "lantern-oil", "hearthhold-scroll"]
+    },
+    "ivo": {
+      "title": "Ivo’s Forge",
+      "description": "Forged steel and staves for both jobs.",
+      "stock": ["iron-sword", "ember-staff", "watch-shield"]
+    },
+    "maren": {
+      "title": "Maren’s Outfitter",
+      "description": "Light armor cut for a long walk in the woods.",
+      "stock": ["trail-coat", "trail-boots", "briar-gloves"]
+    }
+  },
+  "drops": {
+    "woodland": {
+      "goldBase": 2,
+      "goldPerLevel": 1,
+      "materials": [["moss-thread", 1]],
+      "common": ["briar-gloves", "trail-boots"],
+      "rare": ["firefly-loop"],
+      "epic": ["gloam-mantle"]
+    },
+    "grandmother-bark": {
+      "goldBase": 20,
+      "goldPerLevel": 3,
+      "materials": [["moss-thread", 5]],
+      "rare": ["elderroot-amulet"],
+      "epic": ["gloam-mantle"],
+      "legendary": ["heartfruit-charm"]
+    }
+  }
+}
