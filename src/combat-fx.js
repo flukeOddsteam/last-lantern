@@ -1,4 +1,6 @@
 import { FACING_VECTOR, telegraphRadii } from "@last-lantern/shared";
+import { bitmapAmount } from "./bitmap-numbers.js";
+import { worldTransform } from "./world-camera.js";
 import fx from "../shared/data/combat-fx.json";
 
 const skills = new Map(fx.rows.map((id, row) => [id, row]));
@@ -167,7 +169,7 @@ export function combatFxLayer(parent, scene) {
 
   return {
     add(event) {
-      if (event.kind === "defeated") return;
+      if (event.kind === "defeated" || event.kind === "loot") return;
       const stage = event.stage ?? "area";
       const skill =
         event.skill ??
@@ -197,10 +199,12 @@ export function combatFxLayer(parent, scene) {
         canvas.height = camera.height;
       }
       const now = performance.now();
+      ctx.resetTransform();
       if (painted) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      worldTransform(ctx, camera);
       ctx.imageSmoothingEnabled = false;
-      const x = (world) => Math.round(world - camera.scrollX);
-      const y = (world) => Math.round(world - camera.scrollY);
+      const x = (world) => world;
+      const y = x;
       events = events.filter(
         (event) =>
           now - event.start <
@@ -281,18 +285,7 @@ export function combatFxLayer(parent, scene) {
         const px = x(event.x),
           py = y(event.y) - progress * 54;
         ctx.globalAlpha = 1 - progress;
-        ctx.font = "bold 20px system-ui";
-        ctx.textAlign = "center";
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = "#211627";
-        ctx.fillStyle =
-          event.kind === "hurt"
-            ? "#ff9b99"
-            : event.kind === "burn"
-              ? "#eda1ff"
-              : "#fff4d9";
-        ctx.strokeText(`−${event.amount}`, px, py);
-        ctx.fillText(`−${event.amount}`, px, py);
+        bitmapAmount(ctx, event, px, py);
         ctx.globalAlpha = 1;
       }
       for (const event of events)

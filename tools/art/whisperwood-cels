@@ -1,122 +1,175 @@
 #!/usr/bin/env python3
-"""Build anchored game cels from the approved Whisperwood artwork."""
+"""Slice the generated Whisperwood move-set sheets into runtime atlases and previews."""
+import importlib.machinery
+import importlib.util
 import json
+import shutil
 from pathlib import Path
+from statistics import median
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "public/art/whisperwood"
-SOURCE = ROOT / "docs/art"
-SPEC = json.loads((ROOT / "shared/data/whisperwood.json").read_text())
+REVIEW = ROOT / "docs/art/whisperwood"
+PREVIEWS = ROOT / "docs/art/previews/whisperwood"
+SOURCE = ROOT / "docs/art/concepts/whisperwood-motion"
+DATA = ROOT / "shared/data"
+MONSTERS = json.loads((DATA / "whisperwood.json").read_text())["monsters"]
+CLIPS = json.loads((DATA / "woodland-animation.json").read_text())
+BOSS = "grandmother-bark"
+COLUMNS = 8
 NEAREST = Image.Resampling.NEAREST
 
-# Anchors in the uncropped boss key pose. Keep the warm pixels around each
-# lantern and highlight the eyes without pulling in nearby hair or branches.
-FRUITS = [(27, 113, 6, 9), (37, 120, 5, 8), (58, 122, 9, 12),
-          (56, 100, 6, 8), (75, 80, 10, 13), (81, 110, 5, 7),
-          (95, 100, 7, 10), (162, 94, 6, 8), (172, 74, 5, 7),
-          (174, 109, 8, 10), (189, 85, 11, 14), (204, 83, 8, 10),
-          (187, 125, 6, 8), (202, 120, 9, 13), (228, 114, 9, 13)]
-EYES = [(126, 93, 3, 1.5), (136, 93, 3, 1.5)]
+loader = importlib.machinery.SourceFileLoader("sheet_slicer", str(Path(__file__).with_name("sheet-slicer")))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+slicer = importlib.util.module_from_spec(spec)
+loader.exec_module(slicer)
 
-def boss_emissive(source):
-    glow = Image.new("RGBA", source.size)
-    for x, y, rx, ry in FRUITS + EYES:
-        for yy in range(int(y - ry), int(y + ry + 1)):
-            for xx in range(int(x - rx), int(x + rx + 1)):
-                if ((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2 > 1:
-                    continue
-                r, g, b, a = source.getpixel((xx, yy))
-                if a and r > 165 and g > 75 and r > b * 1.45:
-                    glow.putpixel((xx, yy), (min(255, r + 25), min(255, g + 16), b, a))
-    return glow
-
-PROPS = {
-    "tree": ((0, 0, 436, 414), 310),
-    "log": ((438, 98, 850, 411), 240),
-    "mushroom": ((900, 9, 1287, 410), 250),
-    "hedge": ((0, 451, 416, 754), 166),
-    "tent": ((422, 413, 873, 764), 265),
-    "rock": ((878, 413, 1291, 764), 250),
-    "arch": ((0, 783, 429, 1195), 360),
-    "post": ((446, 778, 701, 1195), 136),
-    "stump": ((745, 783, 1292, 1209), 570),
+# The generated cells are authored in row order. The cast recovery cels in
+# row five provide the extra two drawings for the longer eight-cel clip.
+KEYS = {
+    "idle": [0, 1, 3, 4],
+    "move": list(range(6, 12)),
+    "attack": list(range(12, 18)),
+    "skill": [18, 19, 20, 21, 27, 28, 22, 23],
+    "hit": [24, 25, 26],
+    "death": list(range(30, 36)),
+    "spawn": list(range(36, 42)),
 }
 
-CLIPS = {
-    # Per cel: lean angle, width scale, height scale, lift at the feet.
-    "idle": [(0, 1, 1, 0), (0, .99, 1.01, 0), (0, .98, 1.02, 0), (0, .99, 1.01, 0)],
-    "move": [(-5, .98, 1, 0), (-2, .97, 1.02, 2), (3, 1, 1, 3),
-             (5, .98, .98, 0), (1, .97, 1.02, 2), (-3, 1, 1, 3)],
-    "attack": [(9, 1, .94, 0), (15, .98, .9, 0), (-5, 1.03, 1.01, 3),
-               (-13, 1.06, .99, 2), (-5, 1.02, .99, 0), (0, 1, 1, 0)],
-    "hit": [(13, .98, .93, 1), (4, 1.02, .99, 0)],
-    "death": [(8, 1, .98, 0), (18, 1, .95, 0), (30, 1, .88, 0),
-              (44, 1, .75, 0), (64, 1, .66, 0), (83, 1, .55, 0)],
-    "spawn": [(0, 1, .28, 0), (-4, 1, .54, 0), (4, 1, .85, 0), (0, 1, 1, 0)],
-}
-FPS = {"idle": 5, "move": 11, "attack": 10, "hit": 10, "death": 9, "spawn": 9}
 
-EVENTS = {
-    "moth": ((0, 0, 512, 512), 68),
-    "caravan": ((512, 0, 1030, 512), 190),
-    "rift": ((1030, 0, 1536, 512), 145),
-    "chest": ((0, 512, 512, 1024), 65),
-    "herb": ((512, 512, 1030, 1024), 52),
-    "reed": ((1030, 512, 1536, 1024), 64),
-}
+def move_set(name, phase):
+    directory = SOURCE / (name if phase == 1 else f"{name}-ii")
+    with Image.open(directory / "down.png") as image:
+        down = list(slicer.grid(image, 7, 6))
+    with Image.open(directory / "directions.png") as image:
+        direction_poses = list(slicer.grid(image, 7, 12))
+    result = {"down": down,
+              "up": [direction_poses[row * 12 + col] for row in range(7) for col in range(6)],
+              "right": [direction_poses[row * 12 + col] for row in range(7) for col in range(6, 12)]}
+    left = directory / "left.png"
+    if left.exists():
+        with Image.open(left) as image:
+            result["left"] = list(slicer.grid(image, 7, 6))
+    return result
 
-def export_props(sheet, props):
-    art = Image.open(SOURCE / f"concepts/whisperwood-{sheet}.png").convert("RGBA")
-    for name, (region, width) in props.items():
-        part = art.crop(region)
-        part.putdata([(r, g, b, 0 if min(r, g, b) >= 215 and max(r, g, b) - min(r,g,b) < 14 else a)
-                  for r, g, b, a in part.get_flattened_data()])
-        part = part.crop(part.getbbox())
-        part.resize((width, round(part.height * width / part.width)), NEAREST).save(
-            ART / "props" / f"{name}.png", optimize=True
-        )
 
-(ART / "props").mkdir(exist_ok=True)
-export_props("props", PROPS)
-export_props("events", EVENTS)
+def palette(poses, original):
+    samples = list(original.convert("RGBA").get_flattened_data())
+    for phase in poses.values():
+        for direction in phase.values():
+            for index in [0, 7, 14, 21, 25, 34, 36]:
+                thumb = direction[index].copy()
+                thumb.thumbnail((64, 64), NEAREST)
+                samples.extend(thumb.get_flattened_data())
+    colors = [(r, g, b) for r, g, b, a in samples if a]
+    strip = Image.new("RGB", (len(colors), 1))
+    strip.putdata(colors)
+    rgb = iter(strip.quantize(144).getpalette()[:432])
+    return list(zip(rgb, rgb, rgb))
 
-for name, monster in SPEC["monsters"].items():
-    size = monster["frame"]
-    base = Image.open(ART / f"{name}.png").convert("RGBA")
-    bounds = base.getbbox()
-    emissive = boss_emissive(base).crop(bounds) if name == "grandmother-bark" else None
-    base = base.crop(bounds)
-    directory = ART / name
-    directory.mkdir(exist_ok=True)
-    for clip, keys in CLIPS.items():
-        strip = Image.new("RGBA", (size * len(keys), size))
-        glow_strip = Image.new("RGBA", strip.size) if emissive else None
-        for index, (angle, sx, sy, lift) in enumerate(keys):
-            dimensions = (round(base.width * sx), round(base.height * sy))
-            part = base.resize(dimensions, NEAREST).rotate(angle, NEAREST, expand=True)
-            bounds = part.getbbox()
-            part = part.crop(bounds)
-            part.thumbnail((size - 2, size - 5), NEAREST)
-            if clip == "death" and index > 2:
-                part.putalpha(part.getchannel("A").point(lambda a: int(a * (1 - (index - 2) * .14))))
-            x = index * size + (size - part.width) // 2
-            y = size - 4 - part.height - lift
-            strip.paste(part, (x, y))
-            if glow_strip:
-                glow = emissive.resize(dimensions, NEAREST).rotate(angle, NEAREST, expand=True)
-                glow = glow.crop(bounds).resize(part.size, NEAREST)
-                glow_strip.paste(glow, (x, y))
-        filename = f"{clip}_side.png"
-        strip.save(directory / filename, optimize=True)
-        review = SOURCE / "whisperwood" / name
-        review.mkdir(parents=True, exist_ok=True)
-        strip.save(review / filename, optimize=True)
-        if glow_strip:
-            for folder in (directory, review):
-                glow_strip.save(folder / f"{clip}_emissive.png", optimize=True)
-    manifest = {"frame": size, "baseline": size - 4,
-                "clips": {clip: {"frames": len(keys), "fps": FPS[clip]} for clip, keys in CLIPS.items()}}
-    for folder in (directory, review):
-        (folder / "sprite.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+def glow(cel, phase):
+    mask = Image.new("RGBA", cel.size)
+    for index, (r, g, b, a) in enumerate(cel.get_flattened_data()):
+        y, x = divmod(index, cel.width)
+        if a and r > (187 if phase == 2 else 200) and g > 75 and r > b * 1.5:
+            if y < cel.height * .64 or (phase == 2 and b < 78 and g < 180):
+                mask.putpixel((x, y), (min(255, r + 30), min(255, g + 18), b, a))
+    return mask
+
+
+def save_indexed(atlas, path):
+    """Store the locked palette losslessly with a single transparent index."""
+    colors = sorted({(r, g, b) for _, (r, g, b, a) in atlas.getcolors(256) if a})
+    transparent = next((0, 0, b) for b in range(256) if (0, 0, b) not in colors)
+    table = [*colors, transparent]
+    palette = Image.new("P", (1, 1))
+    palette.putpalette([channel for rgb in table + [colors[0]] * (256 - len(table)) for channel in rgb])
+    packed = atlas.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE)
+    packed.paste(len(colors), mask=ImageOps.invert(atlas.getchannel("A")))
+    temp = path.with_suffix(".tmp")
+    packed.save(temp, format="PNG", transparency=len(colors), optimize=True)
+    temp.replace(path)
+
+
+def write_preview(directory, name, cels, fps, display):
+    directory.mkdir(parents=True, exist_ok=True)
+    size = cels[0].width
+    bounds = [cel.getbbox() for cel in cels]
+    left = max(0, min(box[0] for box in bounds) - 6)
+    top = max(0, min(box[1] for box in bounds) - 6)
+    right = min(size, max(box[2] for box in bounds) + 6)
+    cropped = [cel.crop((left, top, right, slicer.BASELINE + 6)) for cel in cels]
+    frames = []
+    for cel in cropped:
+        dest = Image.new("RGBA", cel.size, "#23212e")
+        dest.alpha_composite(cel)
+        factor = min(1.4, max(.7, display))
+        frames.append(dest.resize((round(dest.width * factor), round(dest.height * factor)), NEAREST).convert("RGB"))
+    frames[0].save(directory / f"{name}.gif", save_all=True, append_images=frames[1:],
+                   loop=0, duration=round(1000/fps), optimize=True, disposal=2)
+
+
+def build(name, data):
+    runtime = ART / name
+    review = REVIEW / name
+    phases = {phase: move_set(name, phase) for phase in ([1, 2] if name == BOSS else [1])}
+    colors = palette(phases, Image.open(ART / f"{name}.png"))
+    runtime.mkdir(parents=True, exist_ok=True)
+    review.mkdir(parents=True, exist_ok=True)
+    size = data["frame"]
+    total = sum(clip["frames"] for clip in CLIPS.values())
+    dimensions = (COLUMNS * size, ((total + COLUMNS - 1) // COLUMNS) * size)
+    for phase, directions in phases.items():
+        for direction, poses in directions.items():
+            standing = median(poses[i].height for i in KEYS["idle"])
+            scale = min(data["standingHeight"] / standing, 246 / max(p.width for p in poses),
+                        228 / max(p.height for p in poses))
+            aligned = []
+            for pose in poses:
+                cel = slicer.align(pose, scale, colors)
+                left, _, right, bottom = cel.getbbox()
+                dx = 1 if left == 0 else -1 if right == cel.width else 0
+                dy = slicer.BASELINE + 1 - bottom
+                if dx or dy:
+                    anchored = Image.new("RGBA", cel.size)
+                    anchored.paste(cel, (dx, dy))
+                    cel = anchored
+                aligned.append(cel)
+            atlas = Image.new("RGBA", dimensions)
+            emissive = Image.new("RGBA", dimensions) if name == BOSS else None
+            offset = 0
+            for clip, indices in KEYS.items():
+                cels = [aligned[i] for i in indices]
+                if direction == "down":
+                    write_preview(PREVIEWS / (name if phase == 1 else f"{name}-ii"), clip, cels,
+                                  CLIPS[clip]["fps"], data["scale"] * .5)
+                for cel in cels:
+                    x, y = offset % COLUMNS * size, offset // COLUMNS * size
+                    atlas.paste(cel, (x, y))
+                    if emissive:
+                        emissive.paste(glow(cel, phase), (x, y))
+                    offset += 1
+            label = f"phase{phase}-{direction}"
+            files = {f"{label}.png": atlas}
+            if emissive:
+                files[f"{label}-emissive.png"] = emissive
+            for filename, sheet in files.items():
+                save_indexed(sheet, runtime / filename)
+                shutil.copyfile(runtime / filename, review / filename)
+    metadata = {"frame": size, "baseline": slicer.BASELINE + 1, "atlasColumns": COLUMNS,
+                "clips": CLIPS, "directions": list(phases[1]),
+                "palette": ["#%02x%02x%02x" % color for color in colors]}
+    content = json.dumps(metadata, indent=2) + "\n"
+    for folder in (runtime, review):
+        (folder / "sprite.json").write_text(content)
+        for old in [*folder.glob("*_side.png"), *folder.glob("*_emissive.png")]:
+            old.unlink()
+    print(f"{name}: {len(phases)} phase(s), {len(phases[1])} directions, {total} cels each", flush=True)
+
+
+if __name__ == "__main__":
+    for kind, monster in MONSTERS.items():
+        build(kind, monster)

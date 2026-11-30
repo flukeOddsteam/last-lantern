@@ -7,45 +7,69 @@ from PIL import Image
 
 root = Path(__file__).resolve().parents[2]
 data = json.loads((root / "shared/data/whisperwood.json").read_text())
-expected = {"idle": 4, "move": 6, "attack": 6, "hit": 2, "death": 6, "spawn": 4}
-# Spec 08 size classes normalized to the 170 px standing player in spec 09.
-standing = 170
-height_by_class = {"small": (0.4, 0.6), "medium": (0.6, 1),
-                   "large": (1, 1.6), "boss": (2, 3)}
+expected = json.loads((root / "shared/data/woodland-animation.json").read_text())
+# Refers to visible heights at the standard camera zoom.
+height_by_class = {"small": (35, 64), "medium": (51, 93), "large": (76, 149), "boss": (180, 380)}
+count = 0
 for name, monster in data["monsters"].items():
     directory = root / "public/art/whisperwood" / name
     review = root / "docs/art/whisperwood" / name
     manifest = json.loads((directory / "sprite.json").read_text())
     size = monster["frame"]
-    assert size == manifest["frame"]
-    assert size - 4 == manifest["baseline"]
-    assert {clip: spec["frames"] for clip, spec in manifest["clips"].items()} == expected
-    for clip, count in expected.items():
-        filename = f"{clip}_side.png"
-        assert (directory / filename).read_bytes() == (review / filename).read_bytes()
-        with Image.open(directory / filename) as strip:
-            assert strip.mode == "RGBA"
-            assert strip.size == (count * size, size)
-            for index in range(count):
-                cel = strip.crop((index * size, 0, (index + 1) * size, size))
-                bounds = cel.getbbox()
-                assert bounds and bounds[0] >= 1 and bounds[2] < size and bounds[3] <= size - 4
-                if clip == "idle":
-                    height = (bounds[3] - bounds[1]) * monster["scale"]
-                    low, high = height_by_class[monster["size"]]
-                    assert low * standing <= height <= high * standing, (name, height)
-        if monster["size"] == "boss":
-            filename = f"{clip}_emissive.png"
+    columns = manifest["atlasColumns"]
+    total = sum(clip["frames"] for clip in expected.values())
+    assert size == manifest["frame"] == 256
+    assert manifest["baseline"] == 233
+    assert manifest["clips"] == expected
+    assert set(manifest["directions"]) >= {"up", "down", "right"}
+    if name == "twig-sprite":
+        assert "left" in manifest["directions"]
+    allowed = {tuple(bytes.fromhex(color[1:])) for color in manifest["palette"]}
+    phases = [1, 2] if monster["size"] == "boss" else [1]
+    for phase in phases:
+        for direction in manifest["directions"]:
+            label = f"phase{phase}-{direction}"
+            filename = f"{label}.png"
             assert (directory / filename).read_bytes() == (review / filename).read_bytes()
-            with Image.open(directory / filename) as glow, Image.open(directory / f"{clip}_side.png") as body:
-                assert glow.size == body.size
-                for index in range(count):
-                    left, right = index * size, (index + 1) * size
-                    assert glow.crop((left, 0, right, size)).getbbox()
-                assert all(not a or b for a, b in zip(
-                    glow.getchannel("A").get_flattened_data(), body.getchannel("A").get_flattened_data()
-                ))
-print("Verified nine Whisperwood monsters, 54 clips and 252 transparent cels")
+            with Image.open(directory / filename) as atlas:
+                assert atlas.mode in ("P", "RGBA")
+                atlas = atlas.convert("RGBA")
+                assert atlas.size == (columns * size, ((total + columns - 1) // columns) * size)
+                offset = 0
+                for clip, config in expected.items():
+                    cels = []
+                    heights = []
+                    for i in range(config["frames"]):
+                        x, y = offset % columns * size, offset // columns * size
+                        cel = atlas.crop((x, y, x + size, y + size))
+                        bounds = cel.getbbox()
+                        assert bounds and bounds[0] >= 1 and bounds[2] < size and bounds[3] == manifest["baseline"], (name, label, clip, i, bounds)
+                        assert all(not a or (r, g, b) in allowed for _, (r, g, b, a) in cel.getcolors(200))
+                        cels.append(cel.tobytes())
+                        heights.append(bounds[3] - bounds[1])
+                        offset += 1
+                    assert len(set(cels)) == len(cels), (name, label, clip, "duplicate cel")
+                    if clip == "idle":
+                        low, high = height_by_class[monster["size"]]
+                        for height in heights:
+                            assert low <= height * monster["scale"] * .5 <= high, (name, label, height)
+                        assert max(heights) <= min(heights) * 1.25, (name, label, heights)
+                    if direction == "down":
+                        folder = name if phase == 1 else f"{name}-ii"
+                        gif = root / f"docs/art/previews/whisperwood/{folder}/{clip}.gif"
+                        with Image.open(gif) as preview:
+                            assert preview.n_frames == config["frames"], (name, label, clip, "preview frames")
+                count += offset
+                if monster["size"] == "boss":
+                    filename = f"{label}-emissive.png"
+                    assert (directory / filename).read_bytes() == (review / filename).read_bytes()
+                    with Image.open(directory / filename) as glow:
+                        glow = glow.convert("RGBA")
+                        assert glow.size == atlas.size and glow.getbbox()
+                        assert all(not a or b for a, b in zip(
+                            glow.getchannel("A").get_flattened_data(), atlas.getchannel("A").get_flattened_data()
+                        ))
+print(f"Verified nine Whisperwood actors, {count} unique-in-clip cels and 70 previews")
 
 fx = json.loads((root / "shared/data/combat-fx.json").read_text())
 skills = json.loads((root / "shared/data/skills.json").read_text())

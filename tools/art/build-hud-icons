@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Render the Last Lantern HUD glyphs at 32 px."""
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+OUT = Path(__file__).resolve().parents[2] / "public/art/hud"
+INK, EDGE, GOLD, LIGHT = "#301f35", "#a06b53", "#eab67c", "#fff0c2"
+OUT.mkdir(parents=True, exist_ok=True)
+
+def polygon(points, color=GOLD):
+    draw.polygon(points, fill=color, outline=INK, width=2)
+
+def line(points, color=LIGHT, width=2):
+    draw.line(points, fill=color, width=width, joint="curve")
+
+def oval(box, color=GOLD):
+    draw.ellipse(box, fill=color, outline=INK, width=2)
+
+icons = ("map","quest","bag","settings","pin","camera","emote","potion","target","talk",
+         "gather","light","travel","interact","send","exit","shield","guard")
+for key in icons:
+    img = Image.new("RGBA", (32, 32))
+    draw = ImageDraw.Draw(img)
+    if key == "map":
+        polygon([(2,8),(11,5),(20,8),(30,5),(30,24),(21,28),(11,25),(2,28)])
+        line([(11,7),(11,24)], EDGE)
+        line([(20,9),(20,26)], EDGE)
+        line([(6,21),(13,15),(19,17),(25,11)], "#944c54")
+    elif key == "quest":
+        polygon([(5,4),(26,4),(24,8),(24,25),(27,28),(7,28),(8,24),(8,8)])
+        for y in (10,15,20): line([(12,y),(21,y)], EDGE)
+    elif key == "bag":
+        polygon([(4,13),(12,10),(9,4),(23,4),(20,10),(28,14),(27,27),(5,27)])
+        line([(8,14),(24,14)], EDGE, 3)
+        polygon([(12,15),(20,15),(20,22),(12,22)], LIGHT)
+    elif key == "settings":
+        polygon([(12,3),(20,3),(22,8),(27,8),(29,14),(26,17),(28,23),(23,27),(19,24),(14,29),(8,26),(8,21),(3,18),(5,11),(10,10)])
+        oval((10,10,22,22), "#373247")
+    elif key == "pin":
+        polygon([(4,16),(27,4),(22,27),(16,20),(11,25),(9,19)], "#a7ded4")
+        line([(12,17),(23,8)], LIGHT)
+    elif key == "camera":
+        polygon([(3,9),(10,9),(13,5),(20,5),(23,9),(29,9),(29,25),(3,25)])
+        oval((10,9,23,23), "#56718a")
+        draw.point((14,13), fill=LIGHT)
+    elif key == "emote":
+        oval((3,3,29,29))
+        line([(11,11),(11,14)], INK, 3)
+        line([(20,11),(20,14)], INK, 3)
+        line([(10,18),(13,22),(19,22),(23,17)], INK)
+    elif key == "potion":
+        polygon([(12,8),(20,8),(20,13),(27,20),(26,27),(6,27),(5,21),(12,13)], "#f18698")
+        polygon([(11,4),(21,4),(21,10),(11,10)], GOLD)
+        line([(9,21),(13,17)], LIGHT)
+        line([(16,18),(16,24)], LIGHT)
+        line([(13,21),(19,21)], LIGHT)
+    elif key == "target":
+        oval((3,3,29,29), "#ba7775")
+        oval((8,8,24,24), "#28243c")
+        oval((13,13,19,19), LIGHT)
+        for points in ([(16,1),(16,8)],[(16,24),(16,31)],[(1,16),(8,16)],[(24,16),(31,16)]): line(points)
+    elif key == "talk":
+        polygon([(3,5),(29,5),(29,21),(18,21),(9,28),(10,21),(3,21)])
+        for x in (10,16,22): draw.rectangle((x-1,12,x+1,14), fill=INK)
+    elif key == "gather":
+        polygon([(14,26),(17,12),(22,7),(29,4),(25,15),(19,18),(19,27)], "#a5c985")
+        polygon([(15,24),(5,20),(3,12),(13,15),(18,21)], "#89a16c")
+        line([(15,25),(20,15),(26,9)], LIGHT)
+    elif key == "light":
+        polygon([(6,8),(13,8),(13,4),(20,4),(20,8),(26,8),(24,27),(8,27)])
+        polygon([(11,12),(21,12),(21,23),(11,23)], "#bea168")
+        polygon([(13,20),(16,14),(19,20),(17,22)], "#ffe19a")
+    elif key == "travel":
+        polygon([(5,27),(5,12),(10,5),(22,5),(27,12),(27,27),(21,27),(21,14),(18,11),(14,11),(11,14),(11,27)])
+        line([(13,21),(21,21)], LIGHT)
+        line([(18,17),(23,21),(18,25)], LIGHT)
+    elif key == "interact":
+        polygon([(16,2),(21,11),(30,16),(21,20),(16,30),(11,20),(2,16),(11,11)])
+        oval((12,12,20,20), LIGHT)
+    elif key == "send":
+        polygon([(3,15),(29,4),(23,27),(16,20),(11,25),(11,19)], "#ffd193")
+        line([(11,18),(24,8)], EDGE)
+    elif key == "exit":
+        polygon([(4,5),(19,5),(19,27),(4,27)], EDGE)
+        polygon([(10,14),(22,14),(22,9),(30,16),(22,23),(22,19),(10,19)], LIGHT)
+    else:
+        polygon([(5,7),(16,4),(27,7),(25,22),(16,29),(7,22)], "#83aec2" if key=="shield" else GOLD)
+        line([(16,8),(16,23)], LIGHT)
+        line([(10,14),(22,14)], LIGHT)
+    img.save(OUT / f"{key}.png", optimize=True)

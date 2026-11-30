@@ -2,6 +2,7 @@ import { MapSchema, Schema, defineTypes } from "@colyseus/schema";
 import {
   WHISPERWOOD,
   WHISPERWOOD_MONSTERS,
+  WORLD_ACTOR_SCALE,
   WOOD_GATE,
   forestWalkable,
   insideTelegraph,
@@ -16,8 +17,8 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export class Monster extends Schema {
   id = "";
   get visualHeight() {
-    const { frame, scale } = WHISPERWOOD_MONSTERS[this.kind];
-    return frame * scale * 0.82;
+    const { standingHeight, scale } = WHISPERWOOD_MONSTERS[this.kind];
+    return standingHeight * scale * WORLD_ACTOR_SCALE;
   }
   zone = 0;
   kind: MonsterKind = "moss-slime";
@@ -81,6 +82,7 @@ type Explorer = Fighter & {
   id: string;
   zone: number;
   oil: number;
+  defeats?: number;
   online: boolean;
 };
 
@@ -470,8 +472,21 @@ export class Whisperwood {
             (player) =>
               player.session === mob.lastHitBy && player.zone === mob.zone,
           );
-          if (victor && mob.night)
-            victor.oil += mob.kind === "grandmother-bark" ? 15 : 1;
+          if (victor) {
+            victor.defeats = (victor.defeats ?? 0) + 1;
+            if (mob.night) {
+              const oil = mob.kind === "grandmother-bark" ? 15 : 1;
+              victor.oil += oil;
+              this.emit({
+                owner: victor.session,
+                zone: mob.zone,
+                kind: "loot",
+                x: mob.x,
+                y: mob.y,
+                amount: oil,
+              });
+            }
+          }
         }
         if (now - mob.death >= 900 && mob.temporary) this.mobs.delete(id);
         else if (now - mob.death >= 16_000 && !mob.temporary) this.reset(mob);
@@ -590,7 +605,13 @@ export class Whisperwood {
     mob.next = now + (boss ? 2200 : 2450);
     mob.hold = now + delay + 300;
     mob.direction = directionFor(center.x - origin.x, center.y - origin.y);
-    mob.pose = "attack";
+    mob.pose =
+      summon ||
+      (boss && mob.phase === 2 && !sweep) ||
+      mob.kind === "spore-cap" ||
+      (mob.kind === "gloam-wolf" && pattern % 3 === 2)
+        ? "skill"
+        : "attack";
     for (const marker of markers)
       this.emit({
         owner: target.session,

@@ -1,6 +1,10 @@
+import animations from "./data/woodland-animation.json" with { type: "json" };
 import data from "./data/whisperwood.json" with { type: "json" };
 
 export const WHISPERWOOD_MONSTERS = data.monsters;
+export const WOODLAND_ANIMATIONS = animations;
+export const WOODLAND_BASELINE = 233;
+export const WORLD_ACTOR_SCALE = 0.5;
 export type MonsterKind = keyof typeof WHISPERWOOD_MONSTERS;
 export type Point = { x: number; y: number };
 type Feature = Point & { w: number; h: number; kind: string };

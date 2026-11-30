@@ -1,10 +1,13 @@
 import {
   WHISPERWOOD,
   WHISPERWOOD_MONSTERS,
+  WOODLAND_ANIMATIONS,
+  WOODLAND_BASELINE,
   PHASE_START,
   forestWalkable,
 } from "@last-lantern/shared";
 
+import { ACTOR_SCALE } from "./world-camera.js";
 import { woodlandGround } from "./woodland-ground.js";
 
 const boss = "grandmother-bark";
@@ -25,14 +28,24 @@ const props = [
   "herb",
   "reed",
 ];
-const clips = {
-  idle: [4, 5],
-  move: [6, 11],
-  attack: [6, 10],
-  hit: [2, 10],
-  death: [6, 9],
-  spawn: [4, 9],
-};
+const atlasColumns = 8;
+const clips = Object.fromEntries(
+  Object.entries(WOODLAND_ANIMATIONS).map(([name, clip], index, all) => [
+    name,
+    {
+      ...clip,
+      start: all
+        .slice(0, index)
+        .reduce((sum, [, prior]) => sum + prior.frames, 0),
+    },
+  ]),
+);
+const directionsFor = (kind) =>
+  kind === "twig-sprite"
+    ? ["down", "up", "right", "left"]
+    : ["down", "up", "right"];
+const atlasKey = (kind, phase, direction) =>
+  `${kind}:phase${phase}-${direction}`;
 const eventArt = {
   "moth-swarm": "moth",
   "lost-caravan": "caravan",
@@ -64,21 +77,20 @@ export function loadWoodland(scene, artRoot) {
       new URL(`whisperwood/props/${id}.png`, artRoot).href,
     );
   for (const [kind, { frame }] of Object.entries(WHISPERWOOD_MONSTERS))
-    for (const clip of Object.keys(clips)) {
-      scene.load.spritesheet(
-        `${kind}:${clip}`,
-        new URL(`whisperwood/${kind}/${clip}_side.png`, artRoot).href,
-        {
+    for (const phase of kind === boss ? [1, 2] : [1])
+      for (const direction of directionsFor(kind)) {
+        const key = atlasKey(kind, phase, direction);
+        const file = `whisperwood/${kind}/phase${phase}-${direction}`;
+        scene.load.spritesheet(key, new URL(`${file}.png`, artRoot).href, {
           frameWidth: frame,
           frameHeight: frame,
-        },
-      );
-      if (kind === boss)
-        scene.load.image(
-          `wood:glow:${clip}`,
-          new URL(`whisperwood/${boss}/${clip}_emissive.png`, artRoot).href,
-        );
-    }
+        });
+        if (kind === boss)
+          scene.load.image(
+            `${key}:glow`,
+            new URL(`${file}-emissive.png`, artRoot).href,
+          );
+      }
 }
 
 function arenaBraziers(scene, map, objects) {
@@ -208,9 +220,10 @@ export function openWoodland(scene, room, zone) {
             eventArt[item.kind] &&
             (room.state.cycle < PHASE_START.night ||
               (item.progress >= 4 && !item.until))) ||
-          Math.abs(item.x - camera.midPoint.x) > camera.width / 2 + 280 ||
+          Math.abs(item.x - camera.midPoint.x) >
+            camera.worldView.width / 2 + 280 ||
           Math.abs(item.y - camera.midPoint.y) >
-            camera.height / 2 + (item.kind === boss ? 520 : 260)
+            camera.worldView.height / 2 + (item.kind === boss ? 520 : 260)
         )
           return;
         seen.add(id);
@@ -222,19 +235,23 @@ export function openWoodland(scene, room, zone) {
               ? "tree"
               : "mushroom");
           const texture =
-            kind === "monster" ? `${item.kind}:idle` : `wood:${prop}`;
+            kind === "monster"
+              ? atlasKey(item.kind, 1, "down")
+              : `wood:${prop}`;
           const sprite = scene.add
             .sprite(item.x, item.y, texture)
             .setOrigin(
               0.5,
               kind === "monster"
-                ? 1 - 4 / WHISPERWOOD_MONSTERS[item.kind].frame
+                ? WOODLAND_BASELINE / WHISPERWOOD_MONSTERS[item.kind].frame
                 : 1,
             );
           if (kind === "monster")
-            sprite.setScale(WHISPERWOOD_MONSTERS[item.kind].scale);
-          if (kind !== "monster" && !objectArt[item.kind])
-            sprite.setScale(0.27);
+            sprite.setScale(
+              WHISPERWOOD_MONSTERS[item.kind].scale * ACTOR_SCALE,
+            );
+          if (kind !== "monster")
+            sprite.setScale(objectArt[item.kind] ? 0.72 : 0.23);
           const name = scene.add
             .text(item.x, item.y + 7, "", labelStyle)
             .setOrigin(0.5, 0);
@@ -253,7 +270,9 @@ export function openWoodland(scene, room, zone) {
               ? scene.add.ellipse(
                   item.x,
                   item.y,
-                  sprite.displayWidth * 0.68,
+                  WHISPERWOOD_MONSTERS[item.kind].standingHeight *
+                    sprite.scaleX *
+                    0.63,
                   14 * sprite.scaleY,
                   0x14221e,
                   0.65,
@@ -282,10 +301,6 @@ export function openWoodland(scene, room, zone) {
           if (name.text !== label) name.setText(label);
           name.setVisible(item.available);
           sprite.setAlpha(item.available ? 1 : 0.22);
-          if (item.kind === "moth-swarm")
-            sprite
-              .setScale(0.85 + Math.sin(time / 108) * 0.15)
-              .setY(y - 30 + 10 * Math.sin(time / 360));
           return;
         }
         shadow
@@ -305,15 +320,21 @@ export function openWoodland(scene, room, zone) {
           view.pose = pose;
           view.at = time;
         }
-        const [frames, fps] = clips[pose];
+        const { frames, fps, start } = clips[pose];
         const elapsed = Math.floor(((time - view.at) * fps) / 1000);
         const frame =
           pose === "move" || pose === "idle"
             ? elapsed % frames
             : Math.min(frames - 1, elapsed);
-        sprite
-          .setFlipX(item.direction === "right")
-          .setTexture(`${item.kind}:${pose}`, frame);
+        const flip = item.direction === "left" && item.kind !== "twig-sprite";
+        const direction = flip ? "right" : item.direction;
+        const key = atlasKey(
+          item.kind,
+          item.kind === boss ? item.phase : 1,
+          direction,
+        );
+        const cel = start + frame;
+        sprite.setFlipX(flip).setTexture(key, cel);
         sprite.setVisible(!item.hidden || item.kind === "treeling");
         sprite.setAlpha(
           item.hidden ? 0.2 : !item.hp && elapsed >= frames ? 0 : 1,
@@ -321,8 +342,14 @@ export function openWoodland(scene, room, zone) {
         if (item.kind === boss && !item.hidden && item.hp) {
           const size = sprite.width;
           emissives.push({
-            atlas: scene.textures.get(`wood:glow:${pose}`).getSourceImage(),
-            rect: [null, frame * size, 0, size, size],
+            atlas: scene.textures.get(`${key}:glow`).getSourceImage(),
+            rect: [
+              null,
+              (cel % atlasColumns) * size,
+              Math.floor(cel / atlasColumns) * size,
+              size,
+              size,
+            ],
             x: x - sprite.displayOriginX * sprite.scaleX,
             y: y - sprite.displayOriginY * sprite.scaleY,
             scale: sprite.scaleX,

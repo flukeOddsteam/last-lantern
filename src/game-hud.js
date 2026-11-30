@@ -2,6 +2,7 @@ import {
   ART,
   BALANCE,
   CYCLE_SECONDS,
+  FACING_VECTOR,
   HEARTHHOLD,
   SKILLS,
   WHISPERWOOD,
@@ -14,13 +15,26 @@ export function gameHud(artRoot, text, sendCombat) {
   const cooldowns = new Map();
   let slots = [];
   let animation;
+  let feedTimer;
+  let lastKill = 0;
+  let streak = 0;
+  let targetArt;
+  let buffState;
+  let skillList;
+  const icon = (node, id) => {
+    node.dataset.icon = id;
+    node.style.setProperty(
+      "--glyph",
+      `url("${new URL(`hud/${id}.png`, artRoot)}")`,
+    );
+  };
   const mapCanvas = $("minimap");
   const ctx = mapCanvas.getContext("2d");
   const track = (id, value, max) => {
     const meter = $(id);
     meter.max = max;
     meter.value = Math.floor(value);
-    if (meter.nextElementSibling)
+    if (meter.nextElementSibling?.tagName === "OUTPUT")
       meter.nextElementSibling.textContent = `${Math.floor(value)}/${max}`;
   };
 
@@ -79,6 +93,10 @@ export function gameHud(artRoot, text, sendCombat) {
       cancelAnimationFrame(animation);
       animation = undefined;
       cooldowns.clear();
+      clearTimeout(feedTimer);
+      $("combat-feed").hidden = true;
+      streak = lastKill = 0;
+      skillList = SKILLS[job];
       slots = SKILLS[job].map((skill, i) =>
         paintButton(
           document.createElement("button"),
@@ -94,7 +112,7 @@ export function gameHud(artRoot, text, sendCombat) {
         $("attack"),
         job === "Emberweaver" ? "magic" : "basic",
         text("Attack", "โจมตี"),
-        "",
+        "F",
         "basic",
         false,
       );
@@ -121,10 +139,10 @@ export function gameHud(artRoot, text, sendCombat) {
       context.imageSmoothingEnabled = false;
       context.drawImage(
         source,
-        83,
-        66,
-        94,
-        94,
+        78,
+        44,
+        101,
+        101,
         0,
         0,
         portrait.width,
@@ -133,6 +151,37 @@ export function gameHud(artRoot, text, sendCombat) {
     },
     status(player, target) {
       $("hero-name").textContent = player.name;
+      $("hero-level").textContent = player.level;
+      $("potion-count").textContent = player.potions ?? 0;
+      $("potion").disabled = !player.potions || player.hp >= player.maxHp;
+      for (const [index, skill] of skillList.entries()) {
+        slots[index].button.dataset.unavailable =
+          player.mana < skill.mana ||
+          player.resolve < skill.resolve ||
+          (skill.id === "vent" && !player.heat);
+      }
+      const buffs = [
+        player.shield
+          ? [
+              "shield",
+              text(`Shield · ${player.shield}`, `โล่ · ${player.shield}`),
+            ]
+          : undefined,
+        player.guarding ? ["guard", text("Guarding", "ตั้งรับ")] : undefined,
+      ].filter(Boolean);
+      const labels = buffs.map(([, label]) => label).join(",");
+      if (labels !== buffState) {
+        buffState = labels;
+        $("hero-buffs").replaceChildren(
+          ...buffs.map(([id, title]) => {
+            const badge = document.createElement("span");
+            badge.title = title;
+            badge.setAttribute("aria-label", title);
+            icon(badge, id);
+            return badge;
+          }),
+        );
+      }
       track("hero-hp", player.hp, player.maxHp);
       track("hero-mp", player.mana, player.maxMana);
       track("hero-stamina", player.stamina, BALANCE.stamina.max);
@@ -145,12 +194,49 @@ export function gameHud(artRoot, text, sendCombat) {
       $("training-health").textContent = target
         ? `${text(target.name, target.nameTh)}${target.phase === 2 ? " · II" : ""} · ${target.hp}/${target.maxHp}`
         : "";
-      if (target) track("target-hp", target.hp, target.maxHp);
+      if (target) {
+        track("target-hp", target.hp, target.maxHp);
+        $("target-level").textContent = `Lv. ${target.level}`;
+        const src = target.kind
+          ? `whisperwood/${target.kind}.png`
+          : "hearthhold/training-dummy.png";
+        if (src !== targetArt) {
+          targetArt = src;
+          $("target-portrait").src = new URL(src, artRoot);
+        }
+        $("boss-phases").hidden = !target.boss;
+        for (const [i, pip] of [...$("boss-phases").children].entries())
+          pip.toggleAttribute("data-active", i + 1 <= target.phase);
+      }
       $("lantern-oil").textContent = player.zone
         ? `${text("Oil", "น้ำมัน")} ${player.oil}`
         : "";
     },
-    map(player, state) {
+    combatFeedback(event) {
+      let label;
+      const now = performance.now();
+      if (event.kind === "defeated" && event.zone) {
+        streak = now - lastKill < 15000 ? streak + 1 : 1;
+        lastKill = now;
+        if (streak > 1)
+          label = text(`${streak} defeats!`, `ชนะต่อเนื่อง ${streak}`);
+      } else if (event.kind === "loot")
+        label = text(
+          `+ ${event.amount} Lantern Oil`,
+          `+ น้ำมันโคม ${event.amount}`,
+        );
+      else if (event.combo > 1)
+        label = text(`${event.combo}× Combo`, `คอมโบ ${event.combo}×`);
+      if (!label) return;
+      const feed = $("combat-feed");
+      feed.textContent = label;
+      feed.hidden = false;
+      clearTimeout(feedTimer);
+      feedTimer = setTimeout(() => {
+        feed.hidden = true;
+      }, 1350);
+    },
+    map(player, state, objective) {
       const cycle = state.cycle ?? 0;
       const minutes = (360 + Math.floor((cycle * 1440) / CYCLE_SECONDS)) % 1440;
       $("world-clock").textContent =
@@ -159,6 +245,20 @@ export function gameHud(artRoot, text, sendCombat) {
         `${text("Lantern Lv.", "ระดับโคม")} ${HEARTHHOLD.lanternLevel}`;
       const { width, height } = mapCanvas;
       const map = WHISPERWOOD[player.zone - 1];
+      const event = map && state.woodland?.get(`${player.zone}:event`);
+      const remaining = Math.max(
+        0,
+        Math.ceil(((event?.until ?? 0) - Date.now()) / 1000),
+      );
+      const banner = $("world-event");
+      banner.hidden = !remaining;
+      if (remaining) {
+        const label = map.event
+          .replaceAll("-", " ")
+          .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+        const next = `${label} · ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
+        if (banner.textContent !== next) banner.textContent = next;
+      }
       const scale = 1 / (map ? 9 : 15);
       const x = (world) => Math.round((world - player.x) * scale + width / 2);
       const y = (world) => Math.round((world - player.y) * scale + height / 2);
@@ -202,9 +302,37 @@ export function gameHud(artRoot, text, sendCombat) {
         for (const place of HEARTHHOLD.landmarks)
           mark(place, place.kind === "lantern" ? "#ffe2a2" : "#aa8664", 7);
       }
-      mark(player, "#fff3d0", 5);
-      ctx.strokeStyle = "#fff3d0";
-      ctx.strokeRect(width / 2 - 4.5, height / 2 - 4.5, 9, 9);
+      for (const other of state.players?.values() ?? [])
+        if (
+          other.id !== player.id &&
+          other.online &&
+          other.zone === player.zone
+        )
+          mark(other, "#8bd5dd", 4);
+      if (objective) {
+        ctx.save();
+        ctx.translate(x(objective.x), y(objective.y));
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = "#ffd19b";
+        ctx.strokeRect(-4, -4, 8, 8);
+        ctx.restore();
+      }
+      const [dx, dy] = FACING_VECTOR[player.direction] ?? [0, 1];
+      ctx.save();
+      ctx.translate(width / 2, height / 2);
+      ctx.rotate(Math.atan2(dy, dx));
+      ctx.beginPath();
+      ctx.moveTo(7, 0);
+      ctx.lineTo(-5, -4);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-5, 4);
+      ctx.closePath();
+      ctx.fillStyle = "#fff3d0";
+      ctx.strokeStyle = "#402a38";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
     },
   };
 }

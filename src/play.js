@@ -1,4 +1,5 @@
 import "./play.css";
+import "./world-hud.css";
 import { Client } from "@colyseus/sdk";
 import {
   HAIRSTYLES,
@@ -6,6 +7,7 @@ import {
   PALETTE_SLOTS,
   characterArtwork,
 } from "@last-lantern/shared";
+import { journal } from "./journal.js";
 import { gameHud } from "./game-hud.js";
 import { hairTextures } from "./hairstyles.js";
 import { recolor } from "./palette.js";
@@ -106,7 +108,9 @@ function applyPreferences(result) {
   document.documentElement.lang = settings.language;
   for (const [node, en] of localized)
     node.textContent = text(en, node.dataset.th);
-  $("open-settings").textContent = text("Settings", "การตั้งค่า");
+  const settingsLabel = text("Settings", "การตั้งค่า");
+  $("open-settings").textContent = settingsLabel;
+  $("map-settings").setAttribute("aria-label", settingsLabel);
   $("logout").textContent = text("Sign out", "ออกจากระบบ");
   $("open-admin").hidden = !moderator;
   if (phase) setPhase(phase);
@@ -201,9 +205,12 @@ async function roster() {
   show("characters");
   feedback("");
 }
-function announce(text) {
+function announce(text, channel) {
   const entry = document.createElement("li");
   entry.textContent = text;
+  if (channel) entry.dataset.channel = channel;
+  else entry.dataset.announcement = "";
+  entry.hidden = !!channel && channel !== $("chat").elements.scope.value;
   $("messages").append(entry);
   while ($("messages").children.length > 50) $("messages").firstChild.remove();
   $("messages").scrollTop = $("messages").scrollHeight;
@@ -229,11 +236,13 @@ async function enter(character) {
     room.onMessage("chat", (message) =>
       announce(
         `[${message.scope}] ${message.from} → ${message.to ? message.to + ": " : ""}${message.text}`,
+        message.scope,
       ),
     );
     room.onMessage("emote", ({ session }) => world?.wave(session));
     room.onMessage("combat", (event) => {
       world?.combatEffect(event);
+      if (event.owner === room?.sessionId) hud.combatFeedback(event);
       if (event.kind === "cooldown" && event.owner === room?.sessionId)
         hud.cooldown(event.slot, event.duration);
     });
@@ -256,6 +265,10 @@ async function enter(character) {
     show("world-panel");
     hud.setup(character.job);
     $("map-name").textContent = text("Hearthhold", "เฮิร์ทโฮลด์");
+    $("leave").setAttribute(
+      "aria-label",
+      text("Leave Hearthhold", "ออกจากเฮิร์ทโฮลด์"),
+    );
     world = launchHub({
       room,
       onNearby: feedback,
@@ -264,17 +277,47 @@ async function enter(character) {
           ? `${map.id} · ${text(map.name, map.nameTh)}`
           : text("Hearthhold", "เฮิร์ทโฮลด์");
         if ($("lantern-post-dialog").open) $("lantern-post-dialog").close();
-        $("leave").textContent = map
-          ? text("Leave world", "ออกจากโลก")
-          : text("Leave Hearthhold", "ออกจากเฮิร์ทโฮลด์");
+        $("leave").setAttribute(
+          "aria-label",
+          map
+            ? text("Leave world", "ออกจากโลก")
+            : text("Leave Hearthhold", "ออกจากเฮิร์ทโฮลด์"),
+        );
         feedback("");
-        $("talk").textContent = map
-          ? text("Interact (E)", "โต้ตอบ (E)")
-          : text("Talk", "คุย");
+        $("talk").hidden = true;
       },
       onCombatState: hud.status,
       onPortrait: hud.portrait,
-      onMinimap: hud.map,
+      onMinimap(local, state) {
+        hud.map(local, state, diary.update(local, state));
+      },
+      onGuided(active) {
+        $("quest-guide").setAttribute("aria-pressed", String(active));
+      },
+      onContext(action, point) {
+        const button = $("talk");
+        button.hidden = !action;
+        if (!action) return;
+        if (
+          button.dataset.icon !== action ||
+          button.dataset.language !== settings.language
+        ) {
+          const labels = {
+            talk: ["Talk", "คุย"],
+            travel: ["Travel", "เดินทาง"],
+            light: ["Light lantern", "จุดโคม"],
+            gather: ["Gather", "เก็บ"],
+            interact: ["Interact", "โต้ตอบ"],
+          };
+          const label = text(...labels[action]);
+          $("context-label").textContent = label;
+          button.setAttribute("aria-label", label);
+          button.dataset.language = settings.language;
+          glyph(button, action);
+        }
+        button.style.left = `${point.x}px`;
+        button.style.top = `${point.y}px`;
+      },
       settings: () => settings,
       onNpc: (name, line, id) => {
         $("npc-name").textContent = name;
@@ -306,12 +349,7 @@ async function enter(character) {
       },
       onReady: () => {
         $("loading").hidden = true;
-        feedback(
-          text(
-            "Use your movement keys. Select a district sign when nearby.",
-            "ใช้ปุ่มเดินและเลือกป้ายเขตเมื่ออยู่ใกล้",
-          ),
-        );
+        feedback("");
       },
     });
   } catch (error) {
@@ -380,11 +418,50 @@ function sendCombat(action) {
   if (room?.connection.isOpen) room.send("combat", action);
 }
 const hud = gameHud(artRoot, text, sendCombat);
+const sendPotion = () => {
+  if (room?.connection.isOpen) room.send("potion");
+};
+const diary = journal(artRoot, text, {
+  potion: sendPotion,
+  emote: (action) => room?.send("emote", action),
+});
+function glyph(node, icon) {
+  node.dataset.icon = icon;
+  node.style.setProperty(
+    "--glyph",
+    `url("${new URL(`hud/${icon}.png`, artRoot)}")`,
+  );
+}
+for (const node of document.querySelectorAll("[data-icon]"))
+  glyph(node, node.dataset.icon);
+for (const button of document.querySelectorAll("[data-journal]"))
+  button.onclick = () => diary.open(button.dataset.journal);
+$("map-settings").onclick = () => $("open-settings").click();
+$("potion").onclick = sendPotion;
+$("target-lock").onclick = () => world?.lockTarget();
+$("reset-camera").onclick = () => world?.resetZoom();
+$("quest-guide").onclick = () => {
+  const guide = $("quest-guide");
+  const active = guide.getAttribute("aria-pressed") === "true";
+  if (active) world?.guide();
+  else if (diary.objective()) world?.guide(diary.objective());
+};
+
+function collapse(button, panel, compact = false) {
+  const set = (hidden) => {
+    panel.hidden = hidden;
+    button.setAttribute("aria-expanded", String(!hidden));
+  };
+  button.onclick = () => set(!panel.hidden);
+  if (compact) set(matchMedia("(max-width: 560px)").matches);
+}
+collapse($("quest-toggle"), $("quest-content"));
+collapse($("chat-toggle"), $("chat-body"), true);
 function sendField(action) {
   if (room?.connection.isOpen) room.send("field", action);
 }
 
-function showPostMenu({ lit, oil, destinations }) {
+function showPostMenu({ zone, lit, oil, destinations }) {
   const dialog = $("lantern-post-dialog");
   $("post-status").textContent = lit
     ? text("Checkpoint active", "จุดพักทำงานแล้ว")
@@ -392,6 +469,16 @@ function showPostMenu({ lit, oil, destinations }) {
   const light = $("light-post");
   light.hidden = lit;
   light.disabled = oil < 5;
+  $("post-map").replaceChildren(
+    ...WHISPERWOOD.map((map, i) => {
+      const marker = document.createElement("span");
+      marker.textContent = String(i + 1);
+      marker.title = text(map.name, map.nameTh);
+      marker.toggleAttribute("data-active", i + 1 === zone);
+      marker.toggleAttribute("data-lit", destinations.includes(i + 1));
+      return marker;
+    }),
+  );
   const list = $("post-destinations");
   if (lit && destinations.length) {
     list.replaceChildren(
@@ -434,16 +521,26 @@ window.addEventListener("keydown", (event) => {
     if (document.activeElement?.tagName === "BUTTON") return;
     event.preventDefault();
     sendCombat("dodge");
-  } else if (/^Digit[1-6]$/.test(event.code))
+  } else if (event.code === "KeyF") sendCombat("basic");
+  else if (event.code === "KeyQ") sendPotion();
+  else if (event.code === "KeyT") world?.lockTarget();
+  else if (/^Digit[1-6]$/.test(event.code))
     sendCombat(Number(event.code.at(-1)));
 });
 $("talk").onclick = () => world?.talk();
-$("wave").onclick = () => room?.send("emote", "wave");
-$("sit").onclick = () => room?.send("emote", "sit");
-$("chat").elements.scope.onchange = () => {
-  $("chat").elements.target.hidden =
-    $("chat").elements.scope.value !== "whisper";
-};
+for (const tab of document.querySelectorAll("[data-channel]")) {
+  tab.onclick = () => {
+    const channel = tab.dataset.channel;
+    $("chat").elements.scope.value = channel;
+    $("chat").elements.target.hidden = channel !== "whisper";
+    for (const other of document.querySelectorAll(
+      "[data-channel][aria-pressed], #chat-tabs button",
+    ))
+      other.setAttribute("aria-pressed", String(other === tab));
+    for (const item of $("messages").children)
+      item.hidden = !!item.dataset.channel && item.dataset.channel !== channel;
+  };
+}
 $("chat").onsubmit = guarded(async (event) => {
   const { scope, target, text: message } = fields(event.currentTarget);
   if (/^\/(?:time|announce|kick)(?:\s|$)/.test(message.trim())) {
@@ -453,13 +550,36 @@ $("chat").onsubmit = guarded(async (event) => {
     room?.send("chat", { scope, text: message, target: target || undefined });
   $("chat").elements.text.value = "";
 });
-for (const button of document.querySelectorAll("[data-move]")) {
-  button.onpointerdown = (event) => {
-    button.setPointerCapture(event.pointerId);
-    world?.move(...button.dataset.move.split(",").map(Number));
-  };
-  button.onpointerup = button.onpointercancel = () => world?.move(0, 0);
+const stick = $("joystick");
+let heldPointer;
+function steer(event) {
+  if (event.pointerId !== heldPointer) return;
+  const bounds = stick.getBoundingClientRect();
+  const x = event.clientX - bounds.left - bounds.width / 2;
+  const y = event.clientY - bounds.top - bounds.height / 2;
+  const distance = Math.hypot(x, y);
+  const scale = Math.min(1, 29 / Math.max(1, distance));
+  $("joystick-knob").style.transform =
+    `translate(${x * scale}px,${y * scale}px)`;
+  if (distance < 8) world?.move(0, 0);
+  else world?.move(Math.round(x / distance), Math.round(y / distance));
 }
+stick.onpointerdown = (event) => {
+  if (heldPointer !== undefined) return;
+  heldPointer = event.pointerId;
+  stick.setPointerCapture(event.pointerId);
+  steer(event);
+};
+stick.onpointermove = steer;
+stick.onpointerup =
+  stick.onpointercancel =
+  stick.onlostpointercapture =
+    (event) => {
+      if (heldPointer !== event.pointerId) return;
+      heldPointer = undefined;
+      $("joystick-knob").style.transform = "";
+      world?.move(0, 0);
+    };
 
 for (const button of document.querySelectorAll("[data-close]")) {
   button.onclick = () => $(button.dataset.close).close();
@@ -496,6 +616,10 @@ $("open-settings").onclick = () => {
   }
   showBindings();
   $("settings-dialog").showModal();
+};
+$("settings-signout").onclick = () => {
+  $("settings-dialog").close();
+  $("logout").click();
 };
 settingsForm.onsubmit = guarded(async (event) => {
   const form = event.currentTarget;
