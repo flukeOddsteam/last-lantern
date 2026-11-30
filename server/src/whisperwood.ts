@@ -13,6 +13,11 @@ import { directionFor } from "./movement.js";
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Monster extends Schema {
+  id = "";
+  get visualHeight() {
+    const { frame, scale } = WHISPERWOOD_MONSTERS[this.kind];
+    return frame * scale * 0.82;
+  }
   zone = 0;
   kind: MonsterKind = "moss-slime";
   x = 0;
@@ -80,7 +85,6 @@ type Explorer = Fighter & {
 export class Whisperwood {
   private supplies = new Map<string, Map<string, number>>();
   private checkpoints = new Map<string, Set<number>>();
-  private selected = new Map<string, string>();
   private night = false;
   private serial = 0;
 
@@ -114,6 +118,7 @@ export class Whisperwood {
     temporary = false,
   ) {
     const monster = new Monster().assign({
+      id: String(++this.serial),
       zone,
       kind,
       ...position,
@@ -121,7 +126,7 @@ export class Whisperwood {
       home: position,
     });
     this.reset(monster);
-    this.mobs.set(String(++this.serial), monster);
+    this.mobs.set(monster.id, monster);
     return monster;
   }
 
@@ -141,7 +146,7 @@ export class Whisperwood {
   }
 
   target(player: Fighter) {
-    const chosen = this.mobs.get(this.selected.get(player.session) ?? "");
+    const chosen = this.mobs.get(player.targetId ?? "");
     if (
       chosen?.hp &&
       !chosen.hidden &&
@@ -169,11 +174,10 @@ export class Whisperwood {
       !mob.hidden &&
       distance(player, mob) <= 512
     )
-      this.selected.set(player.session, id);
+      player.targetId = id;
   }
 
   leave(player: Explorer) {
-    this.selected.delete(player.session);
     this.checkpoints.delete(player.id);
     this.supplies.delete(player.id);
   }
@@ -210,6 +214,57 @@ export class Whisperwood {
     return true;
   }
 
+  private nearbyPost(player: Explorer) {
+    const post = this.objects.get(`${player.zone}:post`);
+    return post && distance(player, post) <= 106 ? post : undefined;
+  }
+
+  postMenu(player: Explorer) {
+    const post = this.nearbyPost(player);
+    if (!post) return;
+    const now = Date.now();
+    const lit = post.until > now;
+    if (lit) this.rememberPost(player);
+    const unlocked = this.checkpoints.get(player.id);
+    return {
+      zone: player.zone,
+      lit,
+      oil: player.oil,
+      destinations: WHISPERWOOD.flatMap((_, index) => {
+        const zone = index + 1;
+        const destination = this.objects.get(`${zone}:post`);
+        return zone !== player.zone &&
+          unlocked?.has(zone) &&
+          destination &&
+          destination.until > now
+          ? [zone]
+          : [];
+      }),
+    };
+  }
+
+  lightPost(player: Explorer) {
+    const post = this.nearbyPost(player);
+    if (!post) return "Move closer to the lantern post.";
+    const now = Date.now();
+    const alreadyLit = post.until > now;
+    if (!alreadyLit) {
+      if (player.oil < 5) return "Lighting a post costs 5 Lantern Oil.";
+      player.oil -= 5;
+      post.until = now + 600_000;
+    }
+    this.rememberPost(player);
+    return alreadyLit
+      ? "Checkpoint active."
+      : "Lantern post lit for ten minutes.";
+  }
+
+  private rememberPost(player: Explorer) {
+    const posts = this.checkpoints.get(player.id) ?? new Set<number>();
+    posts.add(player.zone);
+    this.checkpoints.set(player.id, posts);
+  }
+
   interact(player: Explorer) {
     const map = WHISPERWOOD[player.zone - 1];
     if (!map)
@@ -230,21 +285,7 @@ export class Whisperwood {
     )[0];
     if (!object)
       return "Move closer to a trail marker, gather node, or lantern post.";
-    if (object.kind === "post") {
-      if (object.until > now) {
-        const posts = this.checkpoints.get(player.id) ?? new Set<number>();
-        posts.add(player.zone);
-        this.checkpoints.set(player.id, posts);
-        return "Checkpoint active.";
-      }
-      if (player.oil < 5) return "Lighting a post costs 5 Lantern Oil.";
-      player.oil -= 5;
-      object.until = now + 600_000;
-      const posts = this.checkpoints.get(player.id) ?? new Set<number>();
-      posts.add(player.zone);
-      this.checkpoints.set(player.id, posts);
-      return "Lantern post lit for ten minutes.";
-    }
+    if (object.kind === "post") return "lantern-post";
     if (object.kind === map.event) {
       if (!this.night) return "This event begins after dark.";
       if (object.kind === "grandmother-bark")
@@ -277,12 +318,13 @@ export class Whisperwood {
   teleport(player: Explorer, zone: number) {
     const source = this.objects.get(`${player.zone}:post`);
     const target = this.objects.get(`${zone}:post`);
+    const now = Date.now();
     if (
       !source ||
       !target ||
       distance(source, player) > 106 ||
-      source.until < Date.now() ||
-      target.until < Date.now() ||
+      source.until <= now ||
+      target.until <= now ||
       !this.checkpoints.get(player.id)?.has(zone)
     )
       return false;

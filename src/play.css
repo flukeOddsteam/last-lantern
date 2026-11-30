@@ -32,7 +32,6 @@ fieldset{margin:0 0 10px;border:1px solid #665060;border-radius:5px}
 dialog{background:#211e2b;color:inherit;border:1px solid #665060;border-radius:8px;width:min(440px,94vw)}
 dialog::backdrop{background:#100d16a0}
 .toggle{display:flex;align-items:center;gap:8px}
-#world-time{display:block;color:#e6ad68;padding:0 0 8px}
 
 .dialogue{display:flex;align-items:center;gap:10px}
 .dialogue img{object-fit:contain;image-rendering:pixelated;max-width:40%;height:auto}
@@ -46,11 +45,10 @@ dialog::backdrop{background:#100d16a0}
 
 .in-world{overflow:hidden}
 .in-world .top{position:fixed;inset:0 0 auto;max-width:none;z-index:3;background:linear-gradient(#17131deb,#17131d62);padding:10px 18px;border:0}
-.in-world #feedback{position:fixed;z-index:2;left:14px;top:90px;margin:0;padding:5px 9px;background:#17131dc9;border-radius:4px;pointer-events:none;max-width:calc(100vw - 28px)}
+.in-world #feedback{position:fixed;z-index:2;left:14px;top:186px;margin:0;padding:5px 9px;background:#17131dc9;border-radius:4px;pointer-events:none;max-width:calc(100vw - 28px)}
 .in-world #feedback:empty{display:none}
 #world-panel{position:fixed;inset:0}
 #world-panel #game{position:absolute;inset:0;border:0;max-height:none;overflow:hidden}
-#world-time{position:absolute;z-index:2;top:62px;left:14px;padding:5px 9px;border-radius:4px;background:#17131dd9}
 .world-hud{position:absolute;z-index:2;inset:auto 14px max(12px,env(safe-area-inset-bottom));max-width:540px;padding:4px 8px 8px;background:#17131dcc;border-radius:6px}
 .world-hud #messages{max-height:85px;background:#17131d9c}
 .world-actions{margin:3px 0 6px}
@@ -62,15 +60,67 @@ dialog::backdrop{background:#100d16a0}
   .world-hud button,.in-world .top button{padding-inline:7px}
 }
 
-#combat-panel{position:absolute;z-index:2;right:14px;bottom:max(12px,env(safe-area-inset-bottom));max-width:min(495px,94vw);padding:10px;background:#17131dda;border-radius:6px}
-#combat-panel p{margin:0 0 5px;color:#efd3ae}
-.combat-actions,#skills{display:flex;gap:4px;flex-wrap:wrap}
-.combat-actions button{min-height:32px;padding:4px 7px;font-size:.84rem}
-.combat-actions button:disabled{opacity:.48}
-@media(max-width:1050px){#combat-panel{bottom:auto;top:64px;max-width:min(420px,48vw)}}
-@media(max-width:610px){#combat-panel{top:114px;left:6px;right:6px;max-width:none}.combat-actions button{min-height:28px}}
+/* Brass frames and pixel art sit on a dark, readable backing. */
+.hud-frame{color:#f3dfbb;background:linear-gradient(145deg,#372920f5,#1c191bf5);border:1px solid #957449;border-radius:7px;box-shadow:inset 0 0 0 2px #201919,inset 0 0 0 3px #594330,0 4px 10px #0009}
+.hero-frame,.map-frame,#target-frame,.hotbar{position:absolute;z-index:2}
+.hero-frame{display:flex;align-items:center;gap:8px;top:62px;left:14px;padding:8px}
+#hud-portrait{width:60px;height:60px;object-fit:contain;background:radial-gradient(#79563d,#261d20 75%);border:1px solid #9c7950;border-radius:4px;image-rendering:pixelated}
+.hero-stats{width:150px;display:grid;gap:4px}
+#hero-name,#map-name{font:700 14px Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.resource{display:grid;grid-template-columns:23px 1fr 44px;align-items:center;gap:4px;font-size:10px;color:#f4dfbb}
+.resource output{text-align:right;font-variant-numeric:tabular-nums}
+.hud-frame progress{appearance:none;border:1px solid #121317;border-radius:3px;width:100%;height:8px;background:#161417;overflow:hidden}
+.hud-frame progress::-webkit-progress-bar{background:#161417}
+.hud-frame progress::-webkit-progress-value{background:var(--meter)}
+.hud-frame progress::-moz-progress-bar{background:var(--meter)}
+.health,#target-frame{--meter:linear-gradient(#f0806b,#a1333b)}
+.mana{--meter:linear-gradient(#75bedb,#3658a0)}
+.stamina{--meter:linear-gradient(#a4c475,#527336)}
+#combat-resources{color:#f2bd77;font-size:10px;min-height:12px}
+#target-frame{top:62px;left:50%;transform:translateX(-50%);width:min(255px,31vw);padding:8px 12px;text-align:center;font-size:12px}
+#target-frame[data-boss=true]{border-color:#d4a364}
+#target-hp{height:10px}
+.map-frame{top:62px;right:14px;width:192px;padding:8px;display:grid;gap:5px}
+#map-name{color:#f4deab}
+#minimap{display:block;width:100%;height:auto;background:#122620;border:1px solid #6a563c;border-radius:3px;image-rendering:pixelated}
+.map-clock{color:#e9ba7b;display:flex;justify-content:space-between;gap:4px;font-size:10px;font-variant-numeric:tabular-nums}
+.hotbar{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px}
+#skills{display:flex;gap:4px}
+.hotbar button{--sweep:0deg;position:relative;isolation:isolate;overflow:hidden;width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:stretch;border-color:#856741;background:#241b1a}
+.hotbar button:hover,.hotbar button:focus-visible{border-color:#ffc870}
+.hotbar button[data-passive=true]{opacity:.62}
+.skill-art,.cooldown-sweep{position:absolute;inset:0;pointer-events:none}
+.skill-art{image-rendering:pixelated;background-image:var(--icon);background-size:100% auto;background-repeat:no-repeat}
+.cooldown-sweep{background:conic-gradient(#100c19d9 var(--sweep),transparent 0)}
+.skill-key,.cooldown-count{position:absolute;text-shadow:1px 1px 2px #000,-1px -1px 2px #000;font-weight:700;pointer-events:none}
+.skill-key{bottom:1px;right:4px;font-size:10px}
+.cooldown-count{inset:0;align-content:center;text-align:center;color:#fff1cf;font-size:14px}
+#post-destinations{display:grid;gap:6px;margin:8px 0}
+#post-destinations p{margin:0;color:#e4c599}
+.world-hud{width:min(420px,calc(50vw - 222px))}
+#game .combat-layer{position:absolute;inset:0;pointer-events:none}
+@media(max-width:1050px){
+  .hotbar{left:auto;right:14px;transform:none}
+  .world-hud{width:min(385px,calc(100vw - 435px))}
+}
+@media(max-width:760px){
+  .hotbar{left:50%;right:auto;transform:translateX(-50%);bottom:max(8px,env(safe-area-inset-bottom))}
+  .hotbar button{width:38px;height:38px}
+  .world-hud{width:min(440px,calc(100% - 12px));bottom:max(67px,calc(env(safe-area-inset-bottom) + 58px))}
+  .world-hud #messages{max-height:52px}
+  .world-actions{gap:3px}
+  .world-hud button,.world-hud select,.world-hud input{min-height:30px;padding-block:3px;font-size:12px}
+}
+@media(max-width:610px){
+  .hero-frame{left:6px;top:55px;padding:5px;gap:5px}
+  .hero-stats{width:110px;gap:2px}
+  .resource{grid-template-columns:19px 1fr 36px;font-size:9px}
+  #hud-portrait{width:38px;height:38px}
+  #hero-name,#map-name{font-size:11px}
+  .map-frame{right:6px;top:55px;width:122px;padding:5px;gap:3px}
+  #target-frame{left:6px;top:132px;transform:none;width:160px;padding:5px 7px}
+  .in-world #feedback{left:6px;top:181px}
+}
+@media(max-width:380px){.hotbar button{width:34px;height:34px}.skill-art{background-image:var(--small-icon)}}
 
-#field-posts:not([hidden]){display:flex;align-items:end;gap:8px;margin:3px 0 6px}
-#field-posts label{display:flex;align-items:center;gap:5px}
-#field-posts input{width:4rem}
-#map-name:empty,#lantern-oil:empty{display:none}
+@media(pointer:fine){.world-hud .touch{display:none}}

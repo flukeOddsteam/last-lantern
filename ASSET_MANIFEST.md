@@ -19,3 +19,11 @@
 | Elemental hit sparks, slash arcs, dust and fire/holy circles | Ready for visual review | [PNG](docs/art/shared-fx.png) | [FX atlas](public/art/phase0-fx-01.png) |
 | Sampled wardrobe combinations | Review output | [PNG](docs/art/combos.png) | |
 | Class combat audio | Planned for Phase 2 | | |
+
+## Phase 2.2 art
+
+| Asset | Status | Review sheets | Runtime |
+|---|---|---|---|
+| Whisperwood monster cels and Grandmother Bark emissive masks | Implemented | [Monster strips](docs/art/whisperwood/) | [Whisperwood assets](public/art/whisperwood/) |
+| Starter skill cast, projectile or area, impact and 32/64 px icons | Implemented | [Combat sheets](docs/art/combat/) | [Combat assets](public/art/combat/) |
+| Whisperwood grass, dirt, decals and Elder Stump braziers | Implemented | [Day screenshot](docs/screenshots/whisperwood-day-combat.png) · [Arena screenshot](docs/screenshots/whisperwood-grandmother-bark.png) | Generated in the client |

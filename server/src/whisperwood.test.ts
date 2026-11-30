@@ -104,7 +104,12 @@ test("gather nodes deplete and lit posts offer a teleport and respawn checkpoint
   const [first, second] = WHISPERWOOD;
   player.zone = 1;
   Object.assign(player, first.post);
-  expect(forest.interact(player)).toContain("ten minutes");
+  expect(forest.postMenu(player)).toMatchObject({
+    lit: false,
+    destinations: [],
+  });
+  expect(player.oil).toBe(5);
+  expect(forest.lightPost(player)).toContain("ten minutes");
   expect(player.oil).toBe(0);
   Object.assign(player, first.nodes[0]);
   expect(forest.interact(player)).toContain("Gathered oak");
@@ -114,10 +119,16 @@ test("gather nodes deplete and lit posts offer a teleport and respawn checkpoint
   player.zone = 2;
   player.oil = 5;
   Object.assign(player, second.post);
-  expect(forest.interact(player)).toContain("ten minutes");
+  expect(forest.interact(player)).toBe("lantern-post");
+  expect(forest.lightPost(player)).toContain("ten minutes");
+  expect(forest.postMenu(player)).toMatchObject({
+    lit: true,
+    destinations: [1],
+  });
   expect(forest.teleport(player, 1)).toBe(true);
   expect(player.zone).toBe(1);
   Object.assign(player, first.east);
+  expect(forest.postMenu(player)).toBeUndefined();
   forest.respawn(player);
   expect(player.x).toBe(first.post.x);
 });
@@ -132,6 +143,8 @@ test("skills hit field monsters and nighttime triggers events and both boss phas
   const now = Date.now();
   Object.assign(player, { x: slime.x - 100, y: slime.y });
   combat.act(player, 1, now);
+  expect(slime.hp).toBe(slime.maxHp);
+  pending.shift()?.();
   expect(slime.hp).toBeLessThan(slime.maxHp);
   expect(practice.hp).toBe(100);
   expect(events).toContainEqual(

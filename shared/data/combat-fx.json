@@ -1,0 +1,76 @@
+{
+  "cell": 64,
+  "frames": 6,
+  "rows": [
+    "bash",
+    "taunt",
+    "bulwark",
+    "cleave",
+    "guardian",
+    "unbreakable",
+    "bolt",
+    "ring",
+    "wall",
+    "blink",
+    "meteor",
+    "vent",
+    "basic",
+    "magic",
+    "dodge",
+    "poison",
+    "holy",
+    "howl"
+  ],
+  "particles": {
+    "physical": {
+      "count": 7,
+      "life": 260,
+      "speed": [24, 100],
+      "ramp": ["#9bacc4", "#dbe5ef", "#ffffff"]
+    },
+    "holy": {
+      "count": 7,
+      "life": 260,
+      "speed": [24, 100],
+      "ramp": ["#bd7226", "#ffc45b", "#fff4c4"]
+    },
+    "fire": {
+      "count": 7,
+      "life": 260,
+      "speed": [24, 100],
+      "ramp": ["#bb3a23", "#ff932e", "#fff2ae"]
+    },
+    "nature": {
+      "count": 7,
+      "life": 260,
+      "speed": [24, 100],
+      "ramp": ["#356b48", "#9ad454", "#e8ffc3"]
+    },
+    "dust": {
+      "count": 7,
+      "life": 260,
+      "speed": [24, 100],
+      "ramp": ["#62564e", "#ab957c", "#e2cba9"]
+    }
+  },
+  "elements": {
+    "bash": "physical",
+    "taunt": "holy",
+    "bulwark": "holy",
+    "cleave": "fire",
+    "guardian": "holy",
+    "unbreakable": "physical",
+    "bolt": "fire",
+    "ring": "fire",
+    "wall": "fire",
+    "blink": "fire",
+    "meteor": "fire",
+    "vent": "fire",
+    "basic": "physical",
+    "magic": "fire",
+    "dodge": "dust",
+    "poison": "nature",
+    "holy": "holy",
+    "howl": "nature"
+  }
+}

@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import {
   ART,
   ARTWORK,
+  BALANCE,
   HEARTHHOLD,
   HEARTHHOLD_TORCHES,
   HEARTHHOLD_BUILDING_HEIGHT,
@@ -15,6 +16,7 @@ import {
 } from "@last-lantern/shared";
 import { hairTextures } from "./hairstyles.js";
 import { paintHearthhold } from "./hearthhold-ground.js";
+import { combatFxLayer, loadCombatFx } from "./combat-fx.js";
 import { lightingLayer } from "./lighting.js";
 import { loadWoodland, openWoodland } from "./whisperwood.js";
 import { recolor } from "./palette.js";
@@ -34,23 +36,6 @@ const combatPoses = [
   "hit",
   "death",
 ];
-const effectColors = {
-  physical: 0xffdfaa,
-  slash: 0xffe8c7,
-  fire: 0xff7d33,
-  magic: 0xff7633,
-  burn: 0xff592d,
-  holy: 0xffdd86,
-  dust: 0xc4a68d,
-  hurt: 0xf98a92,
-  "spell-mark": 0xffb068,
-  "fire-wall": 0xff8139,
-  telegraph: 0xf04756,
-  overheat: 0xff421e,
-  defeated: 0xf5ca7b,
-  poison: 0xa0ca5c,
-  howl: 0x6eead5,
-};
 const boards = [
   ["quest", 579, 712],
   ["bounty", 675, 574],
@@ -74,6 +59,8 @@ export function launchHub({
   onNpc,
   onPresence,
   onCombatState,
+  onPortrait,
+  onMinimap,
   onMap,
   onReady,
   onLoading,
@@ -82,6 +69,8 @@ export function launchHub({
   settings,
 }) {
   let lighting;
+  let effects;
+  let lastMinimap = 0;
   let scene;
   let lastCombatState = "";
   let lastLight = 0;
@@ -101,6 +90,7 @@ export function launchHub({
 
   class Plaza extends Phaser.Scene {
     preload() {
+      loadCombatFx(this, artRoot);
       this.load.on("progress", onLoading);
       this.load.on("loaderror", onLoadError);
       loadWoodland(this, artRoot);
@@ -183,7 +173,7 @@ export function launchHub({
       for (const landmark of HEARTHHOLD.landmarks) {
         const prop =
           landmark.kind === "lantern"
-            ? "lantern_3_0"
+            ? `lantern_${HEARTHHOLD.lanternLevel}_0`
             : landmark.kind === "campfire"
               ? "campfire_0_0"
               : undefined;
@@ -201,7 +191,9 @@ export function launchHub({
             .setScale(scale)
             .setDepth(landmark.y);
           const prefix =
-            landmark.kind === "lantern" ? "lantern_3" : "campfire_0";
+            landmark.kind === "lantern"
+              ? `lantern_${HEARTHHOLD.lanternLevel}`
+              : "campfire_0";
           this.flames.push({
             landmark,
             prefix,
@@ -348,6 +340,7 @@ export function launchHub({
       this.lastSent = 0;
       this.cameras.main.centerOn(HEARTHHOLD.spawn.x, HEARTHHOLD.spawn.y);
       lighting = lightingLayer(document.getElementById("game"));
+      effects = combatFxLayer(document.getElementById("game"), this);
       onReady();
     }
 
@@ -363,7 +356,7 @@ export function launchHub({
         actor.name.destroy();
       }
       actors.clear();
-      this.effectLights = [];
+      effects.clear();
       camera.stopFollow();
       camera.setBounds(
         0,
@@ -492,30 +485,38 @@ export function launchHub({
       }
       if (local) {
         let focus = target && {
-          ...target,
           hp: target.hp,
           maxHp: target.maxHp,
           name: "Training dummy",
+          nameTh: "หุ่นฝึกซ้อม",
         };
         if (this.zone) {
-          let best = 475;
-          focus = undefined;
-          for (const mob of room.state.monsters?.values() ?? []) {
-            const range = Math.hypot(mob.x - local.x, mob.y - local.y);
-            if (
-              mob.zone !== local.zone ||
-              !mob.hp ||
-              mob.hidden ||
-              range > best
-            )
-              continue;
-            best = range;
-            focus = {
-              hp: mob.hp,
-              maxHp: mob.maxHp,
-              name: WHISPERWOOD_MONSTERS[mob.kind].name,
-            };
+          const valid = (mob, range) =>
+            mob?.zone === local.zone &&
+            mob.hp &&
+            !mob.hidden &&
+            Math.hypot(mob.x - local.x, mob.y - local.y) <= range;
+          let selected = room.state.monsters?.get(local.targetId);
+          if (!valid(selected, 512)) {
+            selected = undefined;
+            let best = 512;
+            for (const mob of room.state.monsters?.values() ?? []) {
+              if (!valid(mob, best)) continue;
+              selected = mob;
+              best = Math.hypot(mob.x - local.x, mob.y - local.y);
+            }
           }
+          focus = selected && {
+            ...WHISPERWOOD_MONSTERS[selected.kind],
+            hp: selected.hp,
+            maxHp: selected.maxHp,
+            phase: selected.phase,
+            boss: selected.kind === "grandmother-bark",
+          };
+        }
+        if (time - lastMinimap >= 100) {
+          lastMinimap = time;
+          onMinimap(local, room.state);
         }
         const status = [
           local.hp,
@@ -524,8 +525,11 @@ export function launchHub({
           local.heat,
           Math.floor(local.resolve),
           local.oil,
+          settings().language,
           focus?.name,
           focus?.hp,
+          focus?.maxHp,
+          focus?.phase,
         ].join(":");
         if (status !== lastCombatState) {
           lastCombatState = status;
@@ -534,12 +538,13 @@ export function launchHub({
       }
       if (time - lastLight >= 32) {
         lastLight = time;
+        const arena = this.zone === 10 ? WHISPERWOOD[9].eventPoint : undefined;
         const nextPhase = lighting.draw(
           this.cameras.main,
           room.state.cycle ?? 120,
           snapshot.get(room.sessionId),
           settings().lighting,
-          emissives,
+          [...emissives, ...(this.forest?.emissives ?? [])],
           Math.floor(time / 130) % 3,
           this.zone
             ? [...(room.state.woodland?.values() ?? [])]
@@ -556,16 +561,21 @@ export function launchHub({
                 .filter(
                   (mob) =>
                     mob.zone === this.zone &&
+                    mob.kind !== "grandmother-bark" &&
                     mob.night &&
                     !mob.hidden &&
                     mob.hp,
                 )
                 .map((mob) => [
                   mob.x,
-                  mob.y - WHISPERWOOD_MONSTERS[mob.kind].frame * 0.42,
+                  mob.y -
+                    WHISPERWOOD_MONSTERS[mob.kind].frame *
+                      WHISPERWOOD_MONSTERS[mob.kind].scale *
+                      0.42,
                 ])
             : [],
-          this.zone ? this.effectLights : [],
+          this.forest?.braziers,
+          arena,
         );
         if (nextPhase !== shownPhase) {
           shownPhase = nextPhase;
@@ -598,10 +608,20 @@ export function launchHub({
           actor = { sprite, name, colors };
           actors.set(session, actor);
 
-          if (session === room.sessionId)
+          if (session === room.sessionId) {
             this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
+            const portrait = this.variant(
+              `${set}:idle_down`,
+              colors,
+              manifest,
+              "down",
+              "idle",
+            );
+            onPortrait(this.textures.get(portrait).getSourceImage());
+          }
         }
-        const ratio = Math.min(1, dt / 90);
+        const stopped = performance.now() < (actor.frozenUntil ?? 0);
+        const ratio = stopped ? 0 : Math.min(1, dt / 90);
         const { sprite, name } = actor;
         sprite.setPosition(
           Phaser.Math.Linear(sprite.x, player.x, ratio),
@@ -614,6 +634,10 @@ export function launchHub({
             : player.name,
         );
         sprite.setDepth(sprite.y);
+        if (stopped) {
+          actor.poseAt += dt;
+          continue;
+        }
         name.setDepth(2000 + sprite.y);
         const style = manifest.clips[player.pose] ? player.pose : "idle";
         const clip = manifest.clips[style];
@@ -651,6 +675,24 @@ export function launchHub({
           actors.delete(session);
         }
       this.placeLabels(playerLabels);
+      if (local && this.zone === 10) {
+        const point = WHISPERWOOD[9].eventPoint;
+        const nearby = Math.max(
+          0,
+          1 -
+            Math.max(
+              0,
+              Math.hypot(local.x - point.x, local.y - point.y) - 300,
+            ) /
+              300,
+        );
+        this.cameras.main.setFollowOffset(0, nearby * 147);
+      }
+      effects.draw(this.cameras.main, (id) =>
+        id === TRAINING.id
+          ? this.dummy
+          : (actors.get(id)?.sprite ?? this.forest?.creature(id)),
+      );
       if (present !== lastPresence) {
         lastPresence = present;
         onPresence(present);
@@ -679,66 +721,16 @@ export function launchHub({
         event.kind === "cooldown"
       )
         return;
-      const duration = event.duration ?? 420;
-      if (
-        scene.zone &&
-        event.amount === undefined &&
-        !["dust", "defeated"].includes(event.kind)
-      ) {
-        const list = (scene.effectLights ??= []);
-        const effect = {
-          ...event,
-          until: performance.now() + duration,
-          duration,
-        };
-        list.push(effect);
-        scene.time.delayedCall(duration, () => {
-          const i = list.indexOf(effect);
-          if (i >= 0) list.splice(i, 1);
-        });
-      }
-      if (event.from) return;
-      const color = effectColors[event.kind] ?? effectColors.physical;
-      if (event.amount !== undefined) {
-        const number = scene.add
-          .text(event.x, event.y, `−${event.amount}`, {
-            color: `#${color.toString(16).padStart(6, "0")}`,
-            fontFamily: "system-ui",
-            fontStyle: "bold",
-            fontSize: "20px",
-            stroke: "#231728",
-            strokeThickness: 5,
-          })
-          .setOrigin(0.5)
-          .setDepth(5000);
-        scene.tweens.add({
-          targets: number,
-          y: event.y - 45,
-          alpha: 0,
-          duration: 620,
-          onComplete: () => number.destroy(),
-        });
-        return;
-      }
-      const marked = event.kind === "telegraph" || event.kind === "spell-mark";
-      const radius = event.radius ?? 30;
-      const ring = scene.add
-        .ellipse(
-          event.x,
-          event.y,
-          radius * 2,
-          marked ? radius * 1.25 : radius,
-          color,
-          marked ? 0.22 : 0.13,
-        )
-        .setStrokeStyle(marked ? 3 : 2, color)
-        .setDepth(marked ? 2 : 3500);
-      scene.tweens.add({
-        targets: ring,
-        alpha: 0,
-        duration: event.duration ?? 380,
-        onComplete: () => ring.destroy(),
-      });
+      effects.add(event);
+      if (event.amount === undefined) return;
+      const until = performance.now() + BALANCE.combat.hitStopMs;
+      const freeze = (id) => {
+        const actor = actors.get(id);
+        if (actor) actor.frozenUntil = until;
+        else scene.forest?.freeze(id, until);
+      };
+      freeze(event.owner);
+      if (event.target !== event.owner) freeze(event.target);
     },
     talk() {
       const local = room.state?.players?.get(room.sessionId);
@@ -774,6 +766,7 @@ export function launchHub({
       window.removeEventListener("keyup", release);
       window.removeEventListener("blur", clear);
       lighting?.destroy();
+      effects?.destroy();
       game.destroy(true);
     },
   };

@@ -14,6 +14,7 @@ import {
 export type Fighter = {
   zone?: number;
   session: string;
+  targetId?: string;
   job: Job;
   level: number;
   x: number;
@@ -31,6 +32,8 @@ export type Fighter = {
   pose: string;
 };
 export type Dummy = {
+  id?: string;
+  visualHeight?: number;
   defense?: number;
   hitAt?: number;
   focus?: string;
@@ -52,6 +55,10 @@ export type Event = {
   radius?: number;
   duration?: number;
   slot?: number;
+  skill?: string;
+  stage?: "cast" | "area" | "projectile" | "impact";
+  facing?: CombatFacing;
+  target?: string;
 };
 type Timeline = {
   once(delay: number, action: () => void): void;
@@ -162,6 +169,7 @@ export class PracticeEncounter {
     now: number,
     range: number,
     dummy: Dummy | undefined,
+    skill?: string,
   ) {
     if (!dummy) return false;
     if (dummy.hp <= 0 || toDummy(member, dummy) > range) return false;
@@ -185,12 +193,18 @@ export class PracticeEncounter {
       dummy.focus = member.session;
     }
     state.frozenUntil = now + BALANCE.combat.hitStopMs;
-    this.fx(member, element, dummy.x, dummy.y - 28, { amount });
-    if (member.zone && element === "fire")
-      this.fx(member, "fire-projectile", dummy.x, dummy.y - 26, {
-        from: { x: member.x, y: member.y - 72 },
-        duration: 480,
-      });
+    this.fx(
+      member,
+      element,
+      dummy.x,
+      dummy.y - (dummy.visualHeight ?? 90) * 0.52,
+      {
+        amount,
+        skill,
+        stage: "impact",
+        target: dummy.id ?? TRAINING.id,
+      },
+    );
     if (!dummy.hp) {
       if (!member.zone) this.resetAt = now + 2500;
       this.fx(member, "defeated", dummy.x, dummy.y);
@@ -232,7 +246,7 @@ export class PracticeEncounter {
       return;
     }
 
-    if (now < state.globalAt) return;
+    if (now < state.globalAt || now < state.frozenUntil) return;
     const zone = member.zone;
     const dummy = zone ? this.field?.target(member) : this.dummy;
     if (action === "basic") {
@@ -246,7 +260,13 @@ export class PracticeEncounter {
       state.basicAt = now + comboDelayMs;
       state.globalAt = now + 100;
       this.pose(member, state, `attack_${state.combo + 1}`, now, 300);
-      this.fx(member, member.job === "Emberweaver" ? "magic" : "slash");
+      this.fx(
+        member,
+        member.job === "Emberweaver" ? "magic" : "slash",
+        member.x,
+        member.y,
+        { facing: member.direction },
+      );
       this.hit(
         member,
         comboPower[state.combo],
@@ -287,6 +307,12 @@ export class PracticeEncounter {
       360,
     );
 
+    const origin = { x: member.x, y: member.y };
+    this.fx(member, skill.element, origin.x, origin.y - 62, {
+      skill: skill.id,
+      stage: "cast",
+      facing: member.direction,
+    });
     if (skill.id === "blink" || skill.id === "bash")
       this.dash(member, skill.range * ART.tile);
     if (
@@ -313,66 +339,136 @@ export class PracticeEncounter {
       dummy.stunUntil = now + 1000;
 
     const range = Math.max(ART.tile, skill.range * ART.tile);
-    if (skill.id === "meteor" && dummy) {
-      if (toDummy(member, dummy) <= range) {
-        const { x, y } = dummy;
-        const round = this.resetAt;
-        this.fx(member, "spell-mark", x, y, {
-          radius: ART.tile * 3,
-          duration: 1200,
-        });
-        this.time.once(1200, () => {
-          const active = this.time.current(member.session);
-          if (
-            active &&
-            active.zone === zone &&
-            (zone ? dummy.hp > 0 : round === this.resetAt) &&
-            Math.hypot(dummy.x - x, dummy.y - y) <= ART.tile * 3
-          )
-            this.hit(
-              active,
-              skill.power,
-              skill.element,
-              Date.now(),
-              Infinity,
-              dummy,
-            );
-        });
-      }
-    } else if (skill.id === "wall" && dummy) {
+    const [dx, dy] = FACING_VECTOR[member.direction];
+    const targetInRange =
+      dummy?.hp && toDummy(member, dummy) <= range ? dummy : undefined;
+    const aim = targetInRange
+      ? { x: targetInRange.x, y: targetInRange.y }
+      : { x: origin.x + dx * range, y: origin.y + dy * range };
+    if (skill.id === "bolt") {
+      const duration = 240;
+      this.fx(
+        member,
+        skill.element,
+        aim.x,
+        aim.y - (targetInRange?.visualHeight ?? 90) * 0.52,
+        {
+          from: { x: origin.x + dx * 32, y: origin.y - 62 + dy * 12 },
+          duration,
+          skill: skill.id,
+          stage: "projectile",
+        },
+      );
+      const round = this.resetAt;
+      this.time.once(duration, () => {
+        const active = this.time.current(member.session);
+        if (!active?.hp || active.zone !== zone) return;
+        if (
+          targetInRange &&
+          (zone ? targetInRange.hp : round === this.resetAt) &&
+          Math.hypot(targetInRange.x - aim.x, targetInRange.y - aim.y) <=
+            ART.tile
+        ) {
+          this.hit(
+            active,
+            skill.power,
+            skill.element,
+            Date.now(),
+            Infinity,
+            targetInRange,
+            skill.id,
+          );
+        } else {
+          this.fx(active, skill.element, aim.x, aim.y - 45, {
+            skill: skill.id,
+            stage: "impact",
+          });
+        }
+      });
+    } else if (skill.id === "meteor") {
+      const { x, y } = aim;
+      const round = this.resetAt;
+      this.fx(member, "spell-mark", x, y, {
+        radius: ART.tile * 3,
+        duration: 1200,
+        skill: skill.id,
+        stage: "area",
+      });
+      this.time.once(1200, () => {
+        const active = this.time.current(member.session);
+        if (!active?.hp || active.zone !== zone) return;
+        if (
+          targetInRange &&
+          (zone ? targetInRange.hp : round === this.resetAt) &&
+          Math.hypot(targetInRange.x - x, targetInRange.y - y) <= ART.tile * 3
+        ) {
+          this.hit(
+            active,
+            skill.power,
+            skill.element,
+            Date.now(),
+            Infinity,
+            targetInRange,
+            skill.id,
+          );
+        } else {
+          this.fx(active, skill.element, x, y, {
+            skill: skill.id,
+            stage: "impact",
+          });
+        }
+      });
+    } else if (skill.id === "wall") {
       const { x, y, direction } = member;
-      const [dx, dy] = FACING_VECTOR[direction];
       const round = this.resetAt;
       this.fx(member, "fire-wall", x + (dx * range) / 2, y + (dy * range) / 2, {
         radius: range / 2,
         duration: 5000,
+        skill: skill.id,
+        stage: "area",
+        facing: direction,
       });
-      for (let i = 0; i < 5; i++)
-        this.time.once(i * 1000, () => {
-          const active = this.time.current(member.session);
-          const along = (dummy.x - x) * dx + (dummy.y - y) * dy;
-          const across = (dummy.x - x) * dy - (dummy.y - y) * dx;
-          if (
-            active &&
-            active.zone === zone &&
-            (zone ? dummy.hp > 0 : round === this.resetAt) &&
-            along >= 0 &&
-            along <= range &&
-            Math.abs(across) <= 38
-          )
-            this.hit(
-              active,
-              i ? 0.22 : skill.power,
-              "burn",
-              Date.now(),
-              Infinity,
-              dummy,
-            );
-        });
-    } else if (skill.power) {
+      if (dummy)
+        for (let i = 0; i < 5; i++)
+          this.time.once(i * 1000, () => {
+            const active = this.time.current(member.session);
+            const along = (dummy.x - x) * dx + (dummy.y - y) * dy;
+            const across = (dummy.x - x) * dy - (dummy.y - y) * dx;
+            if (
+              active &&
+              active.zone === zone &&
+              (zone ? dummy.hp > 0 : round === this.resetAt) &&
+              along >= 0 &&
+              along <= range &&
+              Math.abs(across) <= 38
+            )
+              this.hit(
+                active,
+                i ? 0.22 : skill.power,
+                "burn",
+                Date.now(),
+                Infinity,
+                dummy,
+                skill.id,
+              );
+          });
+    } else {
+      this.fx(member, skill.element, member.x, member.y, {
+        radius: range,
+        skill: skill.id,
+        stage: "area",
+        facing: member.direction,
+      });
       const power =
         skill.id === "vent" ? skill.power + member.heat / 80 : skill.power;
-      const struck = this.hit(member, power, skill.element, now, range, dummy);
+      const struck =
+        power > 0 &&
+        this.hit(member, power, skill.element, now, range, dummy, skill.id);
+      if (!struck)
+        this.fx(member, skill.element, member.x, member.y - 45, {
+          skill: skill.id,
+          stage: "impact",
+        });
       if (skill.id === "ring" && struck && dummy?.hp) {
         const distance = Math.max(1, toDummy(member, dummy));
         const dx = (dummy.x - member.x) / distance;
@@ -415,9 +511,6 @@ export class PracticeEncounter {
         this.fx(member, "overheat");
       }
     }
-    this.fx(member, skill.element, member.x, member.y - 30, {
-      radius: Math.min(ART.tile * 2, range),
-    });
   }
 
   tick(members: Fighter[], now = Date.now()) {
@@ -500,7 +593,31 @@ export class PracticeEncounter {
     const absorbed = Math.min(live.shield, amount);
     live.shield -= absorbed;
     live.hp = Math.max(0, live.hp - amount + absorbed);
-    this.fx(live, "hurt", live.x, live.y - 56, { amount: amount - absorbed });
+    if (amount > absorbed)
+      state.frozenUntil = Math.max(
+        state.frozenUntil,
+        now + BALANCE.combat.hitStopMs,
+      );
+    this.fx(live, "hurt", live.x, live.y - 56, {
+      amount: amount - absorbed,
+      target: live.session,
+      stage: "impact",
+    });
+    if (
+      live.job === "Lanternguard" &&
+      live.hp > 0 &&
+      live.hp < live.maxHp * 0.3 &&
+      live.hp + amount - absorbed >= live.maxHp * 0.3
+    ) {
+      for (const stage of ["cast", "area", "impact"] as const)
+        this.fx(
+          live,
+          "physical",
+          live.x,
+          live.y - (stage === "area" ? 0 : 56),
+          { skill: "unbreakable", stage },
+        );
+    }
     this.pose(
       live,
       state,

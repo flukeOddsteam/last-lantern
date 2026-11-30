@@ -118,6 +118,8 @@
       "nameTh": "สไลม์มอส",
       "ai": "passive",
       "attacks": ["bounce"],
+      "size": "small",
+      "scale": 2,
       "frame": 64
     },
     "twig-sprite": {
@@ -125,6 +127,8 @@
       "nameTh": "ภูตกิ่งไม้",
       "ai": "aggro",
       "attacks": ["acorn"],
+      "size": "small",
+      "scale": 1.5,
       "frame": 64
     },
     "burrow-rabbit": {
@@ -132,6 +136,8 @@
       "nameTh": "กระต่ายโพรง",
       "ai": "ambusher",
       "attacks": ["headbutt"],
+      "size": "small",
+      "scale": 1.5,
       "frame": 64
     },
     "creek-toad": {
@@ -139,6 +145,8 @@
       "nameTh": "คางคกลำธาร",
       "ai": "aggro",
       "attacks": ["tongue-pull", "leap"],
+      "size": "medium",
+      "scale": 2,
       "frame": 96
     },
     "thornback-boar": {
@@ -146,6 +154,8 @@
       "nameTh": "หมูป่าหลังหนาม",
       "ai": "charger",
       "attacks": ["charge"],
+      "size": "medium",
+      "scale": 2,
       "frame": 96
     },
     "spore-cap": {
@@ -153,6 +163,8 @@
       "nameTh": "เห็ดสปอร์",
       "ai": "caster",
       "attacks": ["poison-cloud"],
+      "size": "small",
+      "scale": 1.5,
       "frame": 64
     },
     "treeling": {
@@ -160,6 +172,8 @@
       "nameTh": "ต้นไม้น้อย",
       "ai": "ambusher",
       "attacks": ["root-spikes"],
+      "size": "large",
+      "scale": 2.25,
       "frame": 96
     },
     "gloam-wolf": {
@@ -167,6 +181,8 @@
       "nameTh": "หมาป่าสนธยา",
       "ai": "pack",
       "attacks": ["bite", "howl"],
+      "size": "medium",
+      "scale": 2,
       "frame": 96
     },
     "grandmother-bark": {
@@ -179,6 +195,8 @@
         "fruit-bombs",
         "branch-sweep"
       ],
+      "size": "boss",
+      "scale": 2,
       "frame": 256
     }
   }

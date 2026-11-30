@@ -9,6 +9,7 @@ export const CLASSES = ["Lanternguard", "Emberweaver"] as const;
 export const PALETTE_SLOTS = ["hair", "skin", "eyes", "outfit"] as const;
 
 export const HEARTHHOLD = {
+  lanternLevel: 3,
   columns: 40,
   rows: 34,
   spawn: { x: 832, y: 768 },

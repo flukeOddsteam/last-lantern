@@ -8,6 +8,10 @@ from PIL import Image
 root = Path(__file__).resolve().parents[2]
 data = json.loads((root / "shared/data/whisperwood.json").read_text())
 expected = {"idle": 4, "move": 6, "attack": 6, "hit": 2, "death": 6, "spawn": 4}
+# Spec 08 size classes normalized to the 170 px standing player in spec 09.
+standing = 170
+height_by_class = {"small": (0.4, 0.6), "medium": (0.6, 1),
+                   "large": (1, 1.6), "boss": (2, 3)}
 for name, monster in data["monsters"].items():
     directory = root / "public/art/whisperwood" / name
     review = root / "docs/art/whisperwood" / name
@@ -26,4 +30,35 @@ for name, monster in data["monsters"].items():
                 cel = strip.crop((index * size, 0, (index + 1) * size, size))
                 bounds = cel.getbbox()
                 assert bounds and bounds[0] >= 1 and bounds[2] < size and bounds[3] <= size - 4
+                if clip == "idle":
+                    height = (bounds[3] - bounds[1]) * monster["scale"]
+                    low, high = height_by_class[monster["size"]]
+                    assert low * standing <= height <= high * standing, (name, height)
+        if monster["size"] == "boss":
+            filename = f"{clip}_emissive.png"
+            assert (directory / filename).read_bytes() == (review / filename).read_bytes()
+            with Image.open(directory / filename) as glow, Image.open(directory / f"{clip}_side.png") as body:
+                assert glow.size == body.size
+                for index in range(count):
+                    left, right = index * size, (index + 1) * size
+                    assert glow.crop((left, 0, right, size)).getbbox()
+                assert all(not a or b for a, b in zip(
+                    glow.getchannel("A").get_flattened_data(), body.getchannel("A").get_flattened_data()
+                ))
 print("Verified nine Whisperwood monsters, 54 clips and 252 transparent cels")
+
+fx = json.loads((root / "shared/data/combat-fx.json").read_text())
+skills = json.loads((root / "shared/data/skills.json").read_text())
+cell = fx["cell"]
+assert all(fx["elements"][skill["id"]] == skill["element"] for job in skills.values() for skill in job)
+for name, width, size in [("cast", fx["frames"], cell), ("area", fx["frames"], cell),
+                          ("impact", fx["frames"], cell), ("icons", 1, cell), ("icons-32", 1, 32)]:
+    runtime = root / f"public/art/combat/{name}.png"
+    review = root / f"docs/art/combat/{name}.png"
+    assert runtime.read_bytes() == review.read_bytes()
+    with Image.open(runtime) as atlas:
+        assert atlas.size == (size * width, size * len(fx["rows"]))
+        for row in range(len(fx["rows"])):
+            for col in range(width):
+                assert atlas.crop((col * size, row * size, (col + 1) * size, (row + 1) * size)).getbbox()
+print("Verified scaled monster heights, boss emissive alignment and all starter skill FX packages")

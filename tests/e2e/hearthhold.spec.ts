@@ -6,7 +6,9 @@ async function create(page: Page, name: string) {
   await page.locator("#create [name=name]").fill(name);
   await page.locator("#create [name=hair]").selectOption("2");
   await page.getByRole("button", { name: "Create and enter" }).click();
-  await expect(page.locator("#game canvas:not(.light-layer)")).toBeVisible();
+  await expect(
+    page.locator("#game canvas:not(.light-layer, .combat-layer)"),
+  ).toBeVisible();
   await expect(page.locator("#game")).toHaveAttribute("aria-label", /online/);
 }
 
@@ -205,7 +207,7 @@ test("landscape touch client enters the hub with a native-resolution canvas", as
       page.getByRole("button", { name: "Move right" }),
     ).toBeVisible();
     const viewport = await page
-      .locator("#game canvas:not(.light-layer)")
+      .locator("#game canvas:not(.light-layer, .combat-layer)")
       .evaluate((node) => {
         const canvas = node as HTMLCanvasElement;
         return {
@@ -241,7 +243,7 @@ test("both starter classes can use server-authoritative training combat", async 
   await expect(page.locator("#training-health")).not.toContainText("480/480");
   await expect(page.locator("#combat-resources")).toContainText("Heat 10");
   await page.getByRole("button", { name: "Dodge", exact: true }).click();
-  await expect(page.locator("#combat-resources")).toContainText("Stamina 75");
+  await expect(page.locator("#hero-stamina")).toHaveJSProperty("value", 75);
 
   const friend = await browser.newContext();
   try {
@@ -343,6 +345,16 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
   await page.waitForTimeout(970);
   await page.keyboard.up("ArrowRight");
 
+  await page.keyboard.press("KeyE");
+  const post = page.getByRole("dialog", { name: "Lantern Post" });
+  await expect(post).toBeVisible();
+  await expect(post.getByRole("button", { name: /Light post/ })).toBeDisabled();
+  await expect(
+    post.getByText("Light this post to use it for travel."),
+  ).toBeVisible();
+  await post.getByRole("button", { name: "Close" }).click();
+  await expect(page.locator("#world-clock")).toHaveText(/\d{2}:\d{2}/);
+
   const bolt = page.getByRole("button", { name: /Ember Bolt/ });
   const curtain = page.locator("#game .light-layer");
   for (const time of ["day", "night"]) {
@@ -350,10 +362,17 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
     const before = await page.locator("#training-health").textContent();
     await expect(bolt).toBeEnabled();
     await bolt.click();
+    await expect(bolt).toBeDisabled();
+    if (process.env.WHISPERWOOD_CAPTURE === "1" && time === "day") {
+      await page.waitForTimeout(105);
+      await page.screenshot({
+        path: "docs/screenshots/whisperwood-day-combat.png",
+      });
+    }
     await expect(page.locator("#training-health")).not.toHaveText(before ?? "");
     await expect(curtain).toBeVisible();
-    if (process.env.WHISPERWOOD_CAPTURE === "1") {
-      await page.waitForTimeout(110);
+    if (process.env.WHISPERWOOD_CAPTURE === "1" && time === "night") {
+      await page.waitForTimeout(82);
       await page.screenshot({
         path: `docs/screenshots/whisperwood-${time}-combat.png`,
       });
@@ -369,7 +388,7 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
     try {
       db.prepare(
         'UPDATE "Character" SET map = ?, x = ?, y = ? WHERE id = ?',
-      ).run("1-10", position.x - 135, position.y + 32, character.id);
+      ).run("1-10", position.x - 195, position.y + 32, character.id);
     } finally {
       db.close();
     }
@@ -380,7 +399,23 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
     );
     await bolt.click();
     await expect(page.locator("#combat-resources")).toContainText("Heat 10");
-    await page.waitForTimeout(130);
+    await page.waitForFunction(() => {
+      const overlay =
+        document.querySelector<HTMLCanvasElement>(".combat-layer");
+      if (!overlay) return false;
+      const pixels = overlay
+        .getContext("2d")!
+        .getImageData(410, 380, 510, 200).data;
+      for (let i = 0; i < pixels.length; i += 4)
+        if (
+          pixels[i] === 255 &&
+          pixels[i + 1] === 97 &&
+          pixels[i + 2] === 75 &&
+          pixels[i + 3] === 255
+        )
+          return true;
+      return false;
+    });
     await page.screenshot({
       path: "docs/screenshots/whisperwood-grandmother-bark.png",
     });

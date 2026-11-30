@@ -31,6 +31,7 @@ class Player extends Schema {
   level = 1;
   zone = 0;
   oil = 0;
+  targetId = "";
   session = "";
   colors = "{}";
   x = 0;
@@ -56,6 +57,7 @@ defineTypes(Player, {
   level: "uint16",
   zone: "uint8",
   oil: "uint16",
+  targetId: "string",
   session: "string",
   colors: "string",
   x: "float64",
@@ -204,7 +206,7 @@ export class Hearthhold extends Room<{ state: HubState }> {
     this.onMessage("field", (client, payload: unknown) => {
       const action = z
         .union([
-          z.literal("interact"),
+          z.enum(["interact", "post-menu", "light-post"]),
           z.object({ select: z.string().regex(/^\d{1,8}$/) }),
           z.object({ post: z.number().int().min(1).max(10) }),
         ])
@@ -218,12 +220,24 @@ export class Hearthhold extends Room<{ state: HubState }> {
       const now = Date.now();
       if (now - (this.lastInteraction.get(client.sessionId) ?? 0) < 350) return;
       this.lastInteraction.set(client.sessionId, now);
-      const message =
-        action.data === "interact"
-          ? this.forest.interact(player)
-          : this.forest.teleport(player, action.data.post)
-            ? "Travelled to a lantern post."
-            : "That lantern post is unavailable.";
+      const openPost = () => {
+        const menu = this.forest.postMenu(player);
+        if (menu) client.send("lantern-post", menu);
+      };
+      let message;
+      if (action.data === "interact") {
+        const result = this.forest.interact(player);
+        if (result === "lantern-post") openPost();
+        else message = result;
+      } else if (action.data === "post-menu") openPost();
+      else if (action.data === "light-post") {
+        message = this.forest.lightPost(player);
+        openPost();
+      } else {
+        message = this.forest.teleport(player, action.data.post)
+          ? "Travelled to a lantern post."
+          : "That lantern post is unavailable.";
+      }
       if (message) client.send("notice", message);
       player.pose = "idle";
       this.inputs.delete(client.sessionId);

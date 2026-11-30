@@ -26,7 +26,10 @@ Owner approved Phase 0. PR #1 merged into main at `9ce3d45`.
 ## Phase 2 · Combat and first biome in progress
 
 - Combat core (PR #6 merged at `91ec52d`) · Hearthhold training encounter with server-authoritative damage, a basic combo, dodge and stamina, resource and cooldown tracking, damage numbers, telegraphs, and safe respawn. The training hotbar exposes the starter Lanternguard and Emberweaver abilities.
-- Remaining combat work · Skill tree UI, frame-based hitboxes, hit-stop, projectile behavior, and dedicated combat animation coverage for other character combinations.
+- Remaining combat work · Skill tree UI, frame-based hitboxes, and dedicated combat animation coverage for other character combinations.
 - Whisperwood · Playable routes 1-1 through 1-10 with server-validated portals, eight monster types, wood/herb gathering, timed lantern posts and teleport, night encounters, and the two-phase Grandmother Bark fight. [Day combat](docs/screenshots/whisperwood-day-combat.png) · [Night combat](docs/screenshots/whisperwood-night-combat.png) · [Grandmother Bark](docs/screenshots/whisperwood-grandmother-bark.png)
 - Monster art · Nine silhouette-preserving sets include idle, move, attack, hit, death and spawn. The strips animate the approved key poses at native pixel density, with mirrored side facings. [Whisperwood art](docs/art/whisperwood/)
+- Phase 2.2 review · Rebalanced all nine monster silhouettes against the 170 px player. Moss Slime stands about 94 px and Grandmother Bark stands about 442 px (2.6× player height). Her eyes and lantern-fruits glow above darkness, four braziers light Elder Stump, and attack warnings draw above combat effects.
+- Starter combat presentation · Both classes have cast, projectile or area, and impact sheets with elemental palettes. Ember Bolt has a timed projectile, and hits have a white flash and 42 ms of hit-stop. The HUD shows the character portrait, resource bars, skill cooldown sweeps, target health, and a minimap with the shared clock. Lit-post travel is available from the post interaction menu.
+- Whisperwood terrain · Seeded grass and dirt variants mix along the routes. Flowers, pebbles, and roots break up repeated patterns.
 - Next Phase 2 PR · Persist gathered supplies and lantern unlocks as part of progression, then add inventory, equipment, shops and quests. Stop before Phase 3.
