@@ -36,3 +36,7 @@ The slicer finds gutters near the expected grid lines, flood-clears perimeter wh
 
 - The animation validator checked 200 frames across 11 clips and four directions. All requested frame counts are present. It also checked PNG dimensions, the shared palette, binary alpha, standing bounds, independent left art, identical registered upper-body pixels through locomotion, and all 44 directional GIFs.
 - Chromium exercised all 88 animation, direction and lighting combinations, including frame stepping. The inspector also passed palette-swap and touch checks. The production bundle built with Vite.
+
+## Phase 2 follow-up art
+
+Whisperwood uses the approved monster key-pose designs. The runtime cels use nearest-neighbor transforms of those designs for idle, move, attack, hit, death and spawn. [Concepts](docs/art/concepts/whisperwood-monsters.png) · [Animation strips](docs/art/whisperwood/)

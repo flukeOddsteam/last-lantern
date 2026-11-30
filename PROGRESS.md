@@ -25,6 +25,8 @@ Owner approved Phase 0. PR #1 merged into main at `9ce3d45`.
 
 ## Phase 2 · Combat and first biome in progress
 
-- Combat core · Hearthhold training encounter with server-authoritative damage, a basic combo, dodge and stamina, resource and cooldown tracking, damage numbers, telegraphs, and safe respawn. The training hotbar exposes the starter Lanternguard and Emberweaver abilities.
+- Combat core (PR #6 merged at `91ec52d`) · Hearthhold training encounter with server-authoritative damage, a basic combo, dodge and stamina, resource and cooldown tracking, damage numbers, telegraphs, and safe respawn. The training hotbar exposes the starter Lanternguard and Emberweaver abilities.
 - Remaining combat work · Skill tree UI, frame-based hitboxes, hit-stop, projectile behavior, and dedicated combat animation coverage for other character combinations.
-- Next PRs · Whisperwood maps, monsters and events, then progression, items and quests. Stop before Phase 3.
+- Whisperwood · Playable routes 1-1 through 1-10 with server-validated portals, eight monster types, wood/herb gathering, timed lantern posts and teleport, night encounters, and the two-phase Grandmother Bark fight. [Day combat](docs/screenshots/whisperwood-day-combat.png) · [Night combat](docs/screenshots/whisperwood-night-combat.png) · [Grandmother Bark](docs/screenshots/whisperwood-grandmother-bark.png)
+- Monster art · Nine silhouette-preserving sets include idle, move, attack, hit, death and spawn. The strips animate the approved key poses at native pixel density, with mirrored side facings. [Whisperwood art](docs/art/whisperwood/)
+- Next Phase 2 PR · Persist gathered supplies and lantern unlocks as part of progression, then add inventory, equipment, shops and quests. Stop before Phase 3.

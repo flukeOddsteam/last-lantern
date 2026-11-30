@@ -91,6 +91,12 @@
       <output id="world-time" aria-label="Hearthhold time">Day</output>
       <div id="game" aria-label="Hearthhold game view"></div>
       <aside id="combat-panel" aria-label="Training and combat">
+        <p><strong id="map-name"></strong></p>
+        <output id="lantern-oil"></output>
+        <form id="field-posts" hidden>
+          <label>Lantern post <input id="post-number" type="number" min="1" max="10" value="1" required></label>
+          <button>Travel</button>
+        </form>
         <p><strong id="combat-resources"></strong></p>
         <p><output id="training-health" aria-label="Training dummy health"></output></p>
         <div class="combat-actions">

@@ -259,11 +259,35 @@ async function enter(character) {
     world = launchHub({
       room,
       onNearby: feedback,
+      onMap: (map) => {
+        $("map-name").textContent = map
+          ? `${map.id} · ${text(map.name, map.nameTh)}`
+          : "";
+        $("field-posts").hidden = !map;
+        $("leave").textContent = map
+          ? text("Leave world", "ออกจากโลก")
+          : text("Leave Hearthhold", "ออกจากเฮิร์ทโฮลด์");
+        feedback(
+          map
+            ? text(
+                "E to use trail signs, lantern posts and gather nodes.",
+                "กด E เพื่อใช้ป้ายทาง เสาโคม และจุดเก็บของ",
+              )
+            : "",
+        );
+        $("talk").textContent = map
+          ? text("Interact (E)", "โต้ตอบ (E)")
+          : text("Talk", "คุย");
+      },
       onCombatState: (player, target) => {
         $("combat-resources").textContent =
           `HP ${player.hp}/${player.maxHp} · Stamina ${Math.floor(player.stamina)} · ${player.job === "Emberweaver" ? `Mana ${Math.floor(player.mana)} · Heat ${player.heat}` : `Resolve ${Math.floor(player.resolve)}`}`;
-        $("training-health").textContent =
-          `Training dummy · ${target.hp}/${target.maxHp}`;
+        $("training-health").textContent = target
+          ? `${target.name} · ${target.hp}/${target.maxHp}`
+          : "";
+        $("lantern-oil").textContent = player.zone
+          ? `Lantern Oil ${player.oil}`
+          : "";
       },
       settings: () => settings,
       onNpc: (name, line, id) => {
@@ -289,7 +313,10 @@ async function enter(character) {
         );
       },
       onPresence: (count) => {
-        $("game").setAttribute("aria-label", `Hearthhold · ${count} online`);
+        $("game").setAttribute(
+          "aria-label",
+          `${$("map-name").textContent || "Hearthhold"} · ${count} online`,
+        );
       },
       onReady: () => {
         $("loading").hidden = true;
@@ -602,3 +629,9 @@ async function loadPreview() {
   drawPreview();
 }
 void guarded(start)();
+
+$("field-posts").onsubmit = (event) => {
+  event.preventDefault();
+  if (room?.connection.isOpen)
+    room.send("field", { post: Number($("post-number").value) });
+};

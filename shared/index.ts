@@ -216,3 +216,5 @@ export {
   damage,
 } from "./combat.js";
 export type { Job, CombatFacing } from "./combat.js";
+
+export * from "./whisperwood.js";

@@ -1,7 +1,10 @@
 import { Room, ServerError, type Client } from "@colyseus/core";
-import { MapSchema, Schema, defineTypes } from "@colyseus/schema";
+import { Encoder, MapSchema, Schema, defineTypes } from "@colyseus/schema";
 import {
   BALANCE,
+  WHISPERWOOD,
+  daylight,
+  forestWalkable,
   HEARTHHOLD,
   TRAINING,
   walkable,
@@ -12,9 +15,13 @@ import { z } from "zod";
 import type { PrismaClient } from "../generated/client.js";
 import type { accountAuth } from "./auth.js";
 import { worldClock } from "./clock.js";
+import { Monster, Whisperwood, WoodlandObject } from "./whisperwood.js";
 import { PracticeEncounter } from "./encounter.js";
 import { filterChat } from "./profanity.js";
 import { directionFor, positionStep } from "./movement.js";
+
+// The initial snapshot includes static objects and spawns for all ten fields.
+Encoder.BUFFER_SIZE = Math.max(Encoder.BUFFER_SIZE, 32 * 1024);
 
 class Player extends Schema {
   id = "";
@@ -22,6 +29,8 @@ class Player extends Schema {
   race = "";
   job: Job = "Lanternguard";
   level = 1;
+  zone = 0;
+  oil = 0;
   session = "";
   colors = "{}";
   x = 0;
@@ -45,6 +54,8 @@ defineTypes(Player, {
   race: "string",
   job: "string",
   level: "uint16",
+  zone: "uint8",
+  oil: "uint16",
   session: "string",
   colors: "string",
   x: "float64",
@@ -82,11 +93,15 @@ class HubState extends Schema {
   players = new MapSchema<Player>();
   cycle = 0;
   target = new Target();
+  monsters = new MapSchema<Monster>();
+  woodland = new MapSchema<WoodlandObject>();
 }
 defineTypes(HubState, {
   players: { map: Player },
   cycle: "uint16",
   target: Target,
+  monsters: { map: Monster },
+  woodland: { map: WoodlandObject },
 });
 
 type Options = {
@@ -144,6 +159,8 @@ export class Hearthhold extends Room<{ state: HubState }> {
   maxClients = 40;
   state = new HubState();
   private options!: Options;
+  private forest!: Whisperwood;
+  private lastInteraction = new Map<string, number>();
   private encounter!: PracticeEncounter;
   private inputs = new Map<string, Input>();
   private owners = new Map<string, string>();
@@ -153,19 +170,63 @@ export class Hearthhold extends Room<{ state: HubState }> {
 
   onCreate(options: Options) {
     this.options = options;
-    this.encounter = new PracticeEncounter(this.state.target, {
-      once: (delay, action) => {
+    this.forest = new Whisperwood(
+      this.state.monsters,
+      this.state.woodland,
+      (delay, action) => {
         this.clock.setTimeout(action, delay);
       },
-      emit: (event) => this.broadcast("combat", event),
-      current: (session) => {
-        const player = this.state.players.get(session);
-        return player?.online ? player : undefined;
+      (event) => this.broadcast("combat", event),
+    );
+    this.encounter = new PracticeEncounter(
+      this.state.target,
+      {
+        once: (delay, action) => {
+          this.clock.setTimeout(action, delay);
+        },
+        emit: (event) => this.broadcast("combat", event),
+        current: (session) => {
+          const player = this.state.players.get(session);
+          return player?.online ? player : undefined;
+        },
+        players: () =>
+          [...this.state.players.values()].filter(
+            (player) => player.online && player.hp > 0,
+          ),
       },
-      players: () =>
-        [...this.state.players.values()].filter(
-          (player) => player.online && player.hp > 0,
-        ),
+      Math.random,
+      {
+        target: (player) => this.forest.target(player),
+        walkable: forestWalkable,
+        respawn: (player) => this.forest.respawn(player),
+      },
+    );
+    this.onMessage("field", (client, payload: unknown) => {
+      const action = z
+        .union([
+          z.literal("interact"),
+          z.object({ select: z.string().regex(/^\d{1,8}$/) }),
+          z.object({ post: z.number().int().min(1).max(10) }),
+        ])
+        .safeParse(payload);
+      const player = this.state.players.get(client.sessionId);
+      if (!action.success || !player?.online || !player.hp) return;
+      if (typeof action.data === "object" && "select" in action.data) {
+        this.forest.select(player, action.data.select);
+        return;
+      }
+      const now = Date.now();
+      if (now - (this.lastInteraction.get(client.sessionId) ?? 0) < 350) return;
+      this.lastInteraction.set(client.sessionId, now);
+      const message =
+        action.data === "interact"
+          ? this.forest.interact(player)
+          : this.forest.teleport(player, action.data.post)
+            ? "Travelled to a lantern post."
+            : "That lantern post is unavailable.";
+      if (message) client.send("notice", message);
+      player.pose = "idle";
+      this.inputs.delete(client.sessionId);
     });
     this.onMessage("combat", (client, payload: unknown) => {
       const action = combatAction.safeParse(payload);
@@ -233,12 +294,20 @@ export class Hearthhold extends Room<{ state: HubState }> {
     saved: Awaited<ReturnType<Hearthhold["onAuth"]>>,
   ) {
     const prior = current.get(saved.accountId);
+    const savedZone = WHISPERWOOD.findIndex((map) => map.id === saved.map) + 1;
+    const zone = prior?.id === saved.id ? prior.player.zone : savedZone;
     const position =
       prior?.id === saved.id
         ? prior.player
-        : walkable(saved.x, saved.y)
+        : (
+              zone
+                ? forestWalkable(zone, saved.x, saved.y)
+                : walkable(saved.x, saved.y)
+            )
           ? saved
-          : HEARTHHOLD.spawn;
+          : zone
+            ? WHISPERWOOD[zone - 1].west
+            : HEARTHHOLD.spawn;
     const player = new Player().assign({
       id: saved.id,
       name: saved.name,
@@ -246,6 +315,8 @@ export class Hearthhold extends Room<{ state: HubState }> {
       job: saved.job === "Emberweaver" ? "Emberweaver" : "Lanternguard",
       session: client.sessionId,
       level: saved.level,
+      zone,
+      oil: prior?.id === saved.id ? prior.player.oil : 0,
       colors: JSON.stringify(saved.appearance),
       x: position.x,
       y: position.y,
@@ -294,8 +365,10 @@ export class Hearthhold extends Room<{ state: HubState }> {
     this.inputs.delete(client.sessionId);
     this.lastChat.delete(client.sessionId);
     this.lastEmote.delete(client.sessionId);
+    this.lastInteraction.delete(client.sessionId);
     const player = this.state.players.get(client.sessionId);
     this.state.players.delete(client.sessionId);
+    if (player) this.forest.leave(player);
     const owner = this.owners.get(client.sessionId);
     this.owners.delete(client.sessionId);
     if (
@@ -315,6 +388,12 @@ export class Hearthhold extends Room<{ state: HubState }> {
       (player) => player.online,
     );
     this.encounter.tick(online, now);
+    this.forest.tick(
+      online,
+      this.encounter,
+      daylight(this.state.cycle).phase === "night",
+      now,
+    );
     this.state.players.forEach((player, session) => {
       if (
         !player.online ||
@@ -336,12 +415,14 @@ export class Hearthhold extends Room<{ state: HubState }> {
         input.dx * (player.guarding ? 0.5 : 1),
         input.dy * (player.guarding ? 0.5 : 1),
         0.05,
+        player.zone ? (x, y) => forestWalkable(player.zone, x, y) : walkable,
       );
       player.pose =
         next.x !== player.x || next.y !== player.y ? "walk" : "idle";
       if (
+        player.zone ||
         Math.hypot(next.x - this.state.target.x, next.y - this.state.target.y) >
-        25
+          25
       ) {
         player.x = next.x;
         player.y = next.y;
@@ -367,7 +448,10 @@ export class Hearthhold extends Room<{ state: HubState }> {
       text: filterChat(text),
       to: target,
     };
-    if (scope === "map") this.broadcast("chat", message);
+    if (scope === "map")
+      for (const entry of current.values())
+        if (entry.room === this && entry.player.zone === sender.zone)
+          entry.client.send("chat", message);
     if (scope === "world")
       for (const entry of current.values()) entry.client.send("chat", message);
     if (scope === "whisper") {
@@ -402,7 +486,11 @@ export class Hearthhold extends Room<{ state: HubState }> {
   private async save(player: Player) {
     await this.options.db.character.updateMany({
       where: { id: player.id },
-      data: { x: Math.round(player.x), y: Math.round(player.y) },
+      data: {
+        x: Math.round(player.x),
+        y: Math.round(player.y),
+        map: WHISPERWOOD[player.zone - 1]?.id ?? "hearthhold",
+      },
     });
   }
 
