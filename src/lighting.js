@@ -1,3 +1,4 @@
+import { worldTransform } from "./world-camera.js";
 import {
   ART,
   daylight,
@@ -14,8 +15,14 @@ export function lightingLayer(parent) {
   canvas.setAttribute("aria-hidden", "true");
   parent.append(canvas);
   const ctx = canvas.getContext("2d");
+  let view;
   const disk = (x, y, r, color, power = 1) => {
-    if (x + r < 0 || y + r < 0 || x - r > canvas.width || y - r > canvas.height)
+    if (
+      x + r < view.left ||
+      y + r < view.top ||
+      x - r > view.right ||
+      y - r > view.bottom
+    )
       return;
     const radial = ctx.createRadialGradient(x, y, 0, x, y, r);
     radial.addColorStop(0, color);
@@ -43,37 +50,37 @@ export function lightingLayer(parent) {
         canvas.height = camera.height;
       }
       const { phase, darkness } = daylight(second);
+      ctx.resetTransform();
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const x = (world) => Math.round(world - camera.scrollX);
-      const y = (world) => Math.round(world - camera.scrollY);
+      view = camera.worldView ?? {
+        left: camera.scrollX,
+        right: camera.scrollX + camera.width,
+        top: camera.scrollY,
+        bottom: camera.scrollY + camera.height,
+      };
       const pools = forest
         ? [...forest, ...braziers]
         : [
-            [lantern.x, lantern.y - 85, ART.tile * 4, 0.98],
-            [campfire.x, campfire.y - 22, 110, 0.93],
+            [lantern.x, lantern.y - 70, ART.tile * 4, 0.98],
+            [campfire.x, campfire.y - 17, 110, 0.93],
             ...HEARTHHOLD_TORCHES.map(({ x, y }) => [x, y - 69, 95, 0.83]),
           ];
-      if (arena) pools.push([arena.x, arena.y - 230, 300, 0.76]);
-      if (player) pools.push([player.x, player.y - 43, ART.tile * 4, 0.96]);
+      if (arena) pools.push([arena.x, arena.y - 119, 300, 0.76]);
+      if (player) pools.push([player.x, player.y - 36, ART.tile * 4, 0.96]);
       if (darkness) {
         ctx.globalCompositeOperation = "source-over";
         ctx.globalAlpha = 1;
         ctx.fillStyle = `rgba(4, 4, 16, ${darkness})`;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+        worldTransform(ctx, camera);
         ctx.globalCompositeOperation = "destination-out";
-        for (const [px, py, r, power] of pools)
-          disk(x(px), y(py), r, "white", power);
+        for (const [px, py, r, power] of pools) disk(px, py, r, "white", power);
         ctx.globalCompositeOperation = "source-over";
         if (quality !== "low")
           for (const [px, py, r] of pools)
-            disk(
-              x(px),
-              y(py),
-              Math.round(r * 0.64),
-              "#f5a047",
-              darkness * 0.13,
-            );
+            disk(px, py, Math.round(r * 0.64), "#f5a047", darkness * 0.13);
       }
+      worldTransform(ctx, camera);
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
       ctx.imageSmoothingEnabled = false;
@@ -88,7 +95,7 @@ export function lightingLayer(parent) {
       } of emissives) {
         if (!darkness && glow === undefined) continue;
         ctx.save();
-        ctx.translate(x(px) + (flip ? rect[3] * scale : 0), y(py));
+        ctx.translate(px + (flip ? rect[3] * scale : 0), py);
         if (flip) ctx.scale(-1, 1);
         if (glow !== undefined) {
           ctx.shadowColor = "#ffb03e";
@@ -107,14 +114,14 @@ export function lightingLayer(parent) {
       }
       if (forest) {
         for (const [px, py] of forest) {
-          disk(x(px), y(py), 16, "#ffbe63", darkness * 0.85);
+          disk(px, py, 16, "#ffbe63", darkness * 0.85);
         }
         for (const [px, py] of creatures)
-          disk(x(px), y(py), 13, "#cd82f7", darkness * 0.6);
+          disk(px, py, 13, "#cd82f7", darkness * 0.6);
       }
       for (const torch of forest ? [] : HEARTHHOLD_TORCHES) {
-        const px = x(torch.x),
-          py = y(torch.y - 68);
+        const px = torch.x,
+          py = torch.y - 68;
         ctx.fillStyle = "#e67129";
         ctx.fillRect(px - 4, py - 5 - flicker, 8, 9 + flicker);
         ctx.fillStyle = "#ffcf75";
@@ -123,8 +130,8 @@ export function lightingLayer(parent) {
         ctx.fillRect(px - 1, py - 2, 2, 3);
       }
       for (const [px, py] of braziers) {
-        const bx = x(px),
-          by = y(py);
+        const bx = px,
+          by = py;
         disk(bx, by, 44, "#ffc65a", 0.28 + darkness * 0.27);
         ctx.globalAlpha = 1;
         ctx.fillStyle = "#db612a";

@@ -183,15 +183,15 @@ export function woodlandGround(scene, map, zone) {
   };
   return {
     update(camera) {
-      const left = Math.max(0, Math.floor(camera.scrollX / chunk));
-      const top = Math.max(0, Math.floor(camera.scrollY / chunk));
+      const left = Math.max(0, Math.floor(camera.worldView.left / chunk));
+      const top = Math.max(0, Math.floor(camera.worldView.top / chunk));
       const right = Math.min(
         Math.ceil(map.width / chunk) - 1,
-        Math.floor((camera.scrollX + camera.width) / chunk),
+        Math.floor(camera.worldView.right / chunk),
       );
       const bottom = Math.min(
         Math.ceil(map.height / chunk) - 1,
-        Math.floor((camera.scrollY + camera.height) / chunk),
+        Math.floor(camera.worldView.bottom / chunk),
       );
       const bounds = `${left}:${top}:${right}:${bottom}`;
       if (bounds === lastBounds) return;

@@ -19,7 +19,14 @@ import { paintHearthhold } from "./hearthhold-ground.js";
 import { combatFxLayer, loadCombatFx } from "./combat-fx.js";
 import { lightingLayer } from "./lighting.js";
 import { loadWoodland, openWoodland } from "./whisperwood.js";
+import { routeTo } from "./wayfinding.js";
 import { recolor } from "./palette.js";
+import {
+  ACTOR_SCALE,
+  PLAYER_ART_SCALE,
+  screenPoint,
+  worldCamera,
+} from "./world-camera.js";
 
 const artRoot = new URL(`${import.meta.env.BASE_URL}art/`, location.href);
 const artSets = Object.values(ARTWORK)
@@ -61,6 +68,8 @@ export function launchHub({
   onCombatState,
   onPortrait,
   onMinimap,
+  onContext,
+  onGuided,
   onMap,
   onReady,
   onLoading,
@@ -87,6 +96,55 @@ export function launchHub({
   let waved = new Map();
   const actors = new Map();
   const paint = new Map();
+
+  function nearbyAction(local) {
+    const distance = (item) => Math.hypot(item.x - local.x, item.y - local.y);
+    const map = WHISPERWOOD[local.zone - 1];
+    if (!map) {
+      if (distance(WOOD_GATE) <= 116) return "travel";
+      return TOWNSFOLK.some(([, , x, y]) => distance({ x, y }) < 140)
+        ? "talk"
+        : undefined;
+    }
+    if (
+      distance(map.west) <= 105 ||
+      (local.zone < 10 && distance(map.east) <= 105)
+    )
+      return "travel";
+    let closest;
+    let range = 107;
+    for (const item of room.state.woodland?.values() ?? []) {
+      if (item.zone !== local.zone || !item.available) continue;
+      const delta = distance(item);
+      if (delta < range) {
+        range = delta;
+        closest = item;
+      }
+    }
+    if (!closest) return;
+    if (closest.kind === "post")
+      return closest.until > Date.now() ? "travel" : "light";
+    return ["chest", map.event].includes(closest.kind) ? "interact" : "gather";
+  }
+
+  function interact() {
+    const local = room.state?.players?.get(room.sessionId);
+    if (!local) return;
+    if (local.zone || nearbyAction(local) === "travel") {
+      room.send("field", "interact");
+      return;
+    }
+    let closest;
+    let range = 140;
+    for (const [id, name, x, y, line] of TOWNSFOLK) {
+      const distance = Math.hypot(local.x - x, local.y - y);
+      if (distance < range) {
+        range = distance;
+        closest = [name, line, id];
+      }
+    }
+    if (closest) onNpc(...closest);
+  }
 
   class Plaza extends Phaser.Scene {
     preload() {
@@ -145,6 +203,7 @@ export function launchHub({
         .image(TRAINING.x, TRAINING.y, "training-dummy")
         .setOrigin(0.5, 1)
         .setDepth(TRAINING.y)
+        .setScale(0.72)
         .setInteractive();
       this.dummy.on("pointerup", () => room.send("combat", "basic"));
       this.dummyLabel = this.add
@@ -179,7 +238,7 @@ export function launchHub({
               : undefined;
         if (terrain[prop]) {
           const frame = terrain[prop];
-          const scale = landmark.kind === "lantern" ? 2 : 1.7;
+          const scale = landmark.kind === "lantern" ? 1.65 : 1.35;
           this.add
             .image(
               landmark.x + (frame[5] - 64) * scale,
@@ -272,14 +331,7 @@ export function launchHub({
           .setOrigin(0.5, 1)
           .setDepth(y)
           .setInteractive();
-        this.tweens.add({
-          targets: person,
-          y: y - 1,
-          duration: 450,
-          yoyo: true,
-          repeat: -1,
-          delay: (x % 4) * 100,
-        });
+        person.setScale(0.66);
         const tag = this.add
           .text(x, y + 7, name, {
             fontFamily: "system-ui",
@@ -325,7 +377,7 @@ export function launchHub({
           document.querySelector("dialog[open]")
         )
           return;
-        room.send("field", "interact");
+        interact();
       });
       this.keys = this.input.keyboard.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT");
       this.cameras.main.setBounds(
@@ -334,7 +386,10 @@ export function launchHub({
         HEARTHHOLD.columns * ART.tile,
         HEARTHHOLD.rows * ART.tile,
       );
-      this.cameras.main.setZoom(ART.zoom);
+      this.rig = worldCamera(
+        this.cameras.main,
+        document.getElementById("game"),
+      );
       this.terrain = terrain;
       this.lastInput = "";
       this.lastSent = 0;
@@ -357,7 +412,8 @@ export function launchHub({
       }
       actors.clear();
       effects.clear();
-      camera.stopFollow();
+      this.rig.reset();
+      this.stopGuide();
       camera.setBounds(
         0,
         0,
@@ -386,10 +442,10 @@ export function launchHub({
             tag.height + 5,
           );
           if (
-            box.right < camera.scrollX ||
-            box.left > camera.scrollX + camera.width ||
-            box.bottom < camera.scrollY ||
-            box.top > camera.scrollY + camera.height ||
+            box.right < camera.worldView.left ||
+            box.left > camera.worldView.right ||
+            box.bottom < camera.worldView.top ||
+            box.top > camera.worldView.bottom ||
             placed.some((other) =>
               Phaser.Geom.Intersects.RectangleToRectangle(other, box),
             )
@@ -424,11 +480,41 @@ export function launchHub({
         colors,
         manifest.paletteSwaps,
       );
-      const texture = this.textures.addCanvas(key, canvas);
+      const aligned = document.createElement("canvas");
+      aligned.width = canvas.width;
+      aligned.height = canvas.height;
+      const context = aligned.getContext("2d");
+      context.imageSmoothingEnabled = false;
+      for (let i = 0; i < source.width; i += ART.frame) {
+        context.save();
+        context.beginPath();
+        context.rect(i, 0, ART.frame, ART.frame);
+        context.clip();
+        context.translate(i + ART.frame / 2, ART.footBaseline);
+        context.scale(PLAYER_ART_SCALE, PLAYER_ART_SCALE);
+        context.drawImage(
+          canvas,
+          i,
+          0,
+          ART.frame,
+          ART.frame,
+          -ART.frame / 2,
+          -ART.footBaseline,
+          ART.frame,
+          ART.frame,
+        );
+        context.restore();
+      }
+      const texture = this.textures.addCanvas(key, aligned);
       for (let i = 0; i < source.width / ART.frame; i++)
         texture.add(i, 0, i * ART.frame, 0, ART.frame, ART.frame);
       paint.set(key, true);
       return key;
+    }
+
+    stopGuide() {
+      if (this.waypoints) onGuided(false);
+      this.waypoints = undefined;
     }
 
     update(time, dt) {
@@ -444,21 +530,11 @@ export function launchHub({
               : (settings().movement !== "arrows" && this.keys[a].isDown) ||
                 (settings().movement !== "wasd" && this.keys[b].isDown)),
         );
-      const dx =
+      let dx =
         touch.dx ||
         active("D", "RIGHT", "keyRight") - active("A", "LEFT", "keyLeft");
-      const dy =
+      let dy =
         touch.dy || active("S", "DOWN", "keyDown") - active("W", "UP", "keyUp");
-      const next = `${dx},${dy}`;
-      if (
-        next !== this.lastInput ||
-        (next !== "0,0" && time - this.lastSent >= 85)
-      ) {
-        this.lastInput = next;
-        this.lastSent = time;
-        if (room.connection.isOpen) room.send("move", { dx, dy });
-      }
-
       const emissives = [];
       for (const { landmark, prefix, sprite, scale } of this.flames) {
         const key = `${prefix}_${Math.floor(time / 130) % 6}_glow`;
@@ -473,7 +549,43 @@ export function launchHub({
       if (!snapshot) return;
       const local = snapshot.get(room.sessionId);
       if (local && local.zone !== this.zone) this.enterZone(local.zone, local);
-      this.forest?.update(time, dt, this.cameras.main);
+      if (this.waypoints && local) {
+        if (dx || dy || document.querySelector("dialog[open]") || !local.hp)
+          this.stopGuide();
+        else {
+          const arrived = ({ x, y }) =>
+            Math.abs(local.x - x) <= 10 && Math.abs(local.y - y) <= 10;
+          while (this.waypoints.length && arrived(this.waypoints[0]))
+            this.waypoints.shift();
+          const waypoint = this.waypoints[0];
+          if (!waypoint || performance.now() - this.guideStarted > 35_000)
+            this.stopGuide();
+          else {
+            dx =
+              Math.abs(waypoint.x - local.x) > 10
+                ? Math.sign(waypoint.x - local.x)
+                : 0;
+            dy =
+              Math.abs(waypoint.y - local.y) > 10
+                ? Math.sign(waypoint.y - local.y)
+                : 0;
+          }
+        }
+      }
+      const next = `${dx},${dy}`;
+      if (
+        next !== this.lastInput ||
+        (next !== "0,0" && time - this.lastSent >= 85)
+      ) {
+        this.lastInput = next;
+        this.lastSent = time;
+        if (room.connection.isOpen) room.send("move", { dx, dy });
+      }
+
+      const camera = this.cameras.main;
+      const arena = this.zone === 10 ? WHISPERWOOD[9].eventPoint : undefined;
+      this.rig.update(local, dx, dy, dt, arena);
+      this.forest?.update(time, dt, camera);
       const target = room.state.target;
       if (target && !this.zone) {
         this.dummy
@@ -484,12 +596,14 @@ export function launchHub({
         this.labels[0].y = target.y + 8;
       }
       if (local) {
-        let focus = target && {
-          hp: target.hp,
-          maxHp: target.maxHp,
-          name: "Training dummy",
-          nameTh: "หุ่นฝึกซ้อม",
-        };
+        let focus = target &&
+          Math.hypot(local.x - target.x, local.y - target.y) <= 512 && {
+            hp: target.hp,
+            maxHp: target.maxHp,
+            name: "Training dummy",
+            nameTh: "หุ่นฝึกซ้อม",
+            level: 1,
+          };
         if (this.zone) {
           const valid = (mob, range) =>
             mob?.zone === local.zone &&
@@ -507,6 +621,8 @@ export function launchHub({
             }
           }
           focus = selected && {
+            kind: selected.kind,
+            level: WHISPERWOOD[local.zone - 1].levels[0],
             ...WHISPERWOOD_MONSTERS[selected.kind],
             hp: selected.hp,
             maxHp: selected.maxHp,
@@ -525,6 +641,10 @@ export function launchHub({
           local.heat,
           Math.floor(local.resolve),
           local.oil,
+          local.shield,
+          local.guarding,
+          local.potions,
+          local.defeats,
           settings().language,
           focus?.name,
           focus?.hp,
@@ -538,7 +658,6 @@ export function launchHub({
       }
       if (time - lastLight >= 32) {
         lastLight = time;
-        const arena = this.zone === 10 ? WHISPERWOOD[9].eventPoint : undefined;
         const nextPhase = lighting.draw(
           this.cameras.main,
           room.state.cycle ?? 120,
@@ -554,7 +673,7 @@ export function launchHub({
                     item.kind === "post" &&
                     item.until > Date.now(),
                 )
-                .map((item) => [item.x + 20, item.y - 82, 235, 0.94])
+                .map((item) => [item.x + 14, item.y - 59, 235, 0.94])
             : undefined,
           this.zone
             ? [...(room.state.monsters?.values() ?? [])]
@@ -569,9 +688,9 @@ export function launchHub({
                 .map((mob) => [
                   mob.x,
                   mob.y -
-                    WHISPERWOOD_MONSTERS[mob.kind].frame *
+                    WHISPERWOOD_MONSTERS[mob.kind].standingHeight *
                       WHISPERWOOD_MONSTERS[mob.kind].scale *
-                      0.42,
+                      0.33,
                 ])
             : [],
           this.forest?.braziers,
@@ -595,9 +714,10 @@ export function launchHub({
         if (!actor) {
           const sprite = this.add
             .sprite(player.x, player.y, `${set}:idle_down`, 0)
-            .setOrigin(0.5, ART.footBaseline / ART.frame);
+            .setOrigin(0.5, ART.footBaseline / ART.frame)
+            .setScale(ACTOR_SCALE);
           const name = this.add
-            .text(player.x, player.y - 174, player.name, {
+            .text(player.x, player.y - 104, player.name, {
               fontFamily: "system-ui",
               fontSize: "14px",
               color: session === room.sessionId ? "#ffd68a" : "#f2e9dc",
@@ -609,7 +729,6 @@ export function launchHub({
           actors.set(session, actor);
 
           if (session === room.sessionId) {
-            this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
             const portrait = this.variant(
               `${set}:idle_down`,
               colors,
@@ -627,7 +746,7 @@ export function launchHub({
           Phaser.Math.Linear(sprite.x, player.x, ratio),
           Phaser.Math.Linear(sprite.y, player.y, ratio),
         );
-        playerLabels.push({ tag: name, x: sprite.x, y: sprite.y - 170 });
+        playerLabels.push({ tag: name, x: sprite.x, y: sprite.y - 101 });
         name.setText(
           (waved.get(session) ?? 0) > performance.now()
             ? `${player.name} ✋`
@@ -649,11 +768,6 @@ export function launchHub({
         const frame = combatPoses.includes(player.pose)
           ? Math.min(clip.frames - 1, Math.floor((age * clip.fps) / 1000))
           : Math.floor((time * clip.fps) / 1000) % clip.frames;
-        sprite.setAngle(
-          style !== player.pose
-            ? Math.sin(Math.min(1, age / 330) * Math.PI) * 8
-            : 0,
-        );
         sprite.setTexture(
           this.variant(
             `${set}:${style}_${player.direction}`,
@@ -675,18 +789,13 @@ export function launchHub({
           actors.delete(session);
         }
       this.placeLabels(playerLabels);
-      if (local && this.zone === 10) {
-        const point = WHISPERWOOD[9].eventPoint;
-        const nearby = Math.max(
-          0,
-          1 -
-            Math.max(
-              0,
-              Math.hypot(local.x - point.x, local.y - point.y) - 300,
-            ) /
-              300,
-        );
-        this.cameras.main.setFollowOffset(0, nearby * 147);
+      if (local) {
+        const sprite = actors.get(room.sessionId)?.sprite;
+        if (sprite)
+          onContext(
+            nearbyAction(local),
+            screenPoint(camera, sprite.x, sprite.y),
+          );
       }
       effects.draw(this.cameras.main, (id) =>
         id === TRAINING.id
@@ -711,6 +820,7 @@ export function launchHub({
     backgroundColor: "#211e2b",
     scale: { mode: Phaser.Scale.RESIZE },
     scene: Plaza,
+    input: { windowEvents: false },
     render: { antialias: false },
   });
   return {
@@ -722,7 +832,12 @@ export function launchHub({
       )
         return;
       effects.add(event);
-      if (event.amount === undefined) return;
+      if (
+        event.amount === undefined ||
+        event.kind === "heal" ||
+        event.kind === "loot"
+      )
+        return;
       const until = performance.now() + BALANCE.combat.hitStopMs;
       const freeze = (id) => {
         const actor = actors.get(id);
@@ -732,27 +847,39 @@ export function launchHub({
       freeze(event.owner);
       if (event.target !== event.owner) freeze(event.target);
     },
-    talk() {
+    talk: interact,
+    resetZoom() {
+      scene?.rig.resetZoom();
+    },
+    guide(goal) {
       const local = room.state?.players?.get(room.sessionId);
-      if (!local) return;
-      if (
-        local.zone ||
-        Math.hypot(local.x - WOOD_GATE.x, local.y - WOOD_GATE.y) < 125
-      ) {
-        room.send("field", "interact");
-        return;
-      }
-      let closest;
-      let range = 140;
-      for (const [id, name, x, y, line] of TOWNSFOLK) {
-        const distance = Phaser.Math.Distance.Between(local.x, local.y, x, y);
-        if (distance < range) {
-          range = distance;
-          closest = [name, line, id];
-        }
-      }
-      if (closest) onNpc(...closest);
-      else onNearby("Move closer to talk.");
+      if (!scene || !local) return;
+      if (!goal) return scene.stopGuide();
+      const path = routeTo(local, goal);
+      if (!path.length) return;
+      scene.waypoints = path;
+      scene.guideStarted = performance.now();
+      onGuided(true);
+    },
+    lockTarget() {
+      const player = room.state?.players?.get(room.sessionId);
+      if (!player?.zone) return;
+      const options = [...room.state.monsters.entries()]
+        .filter(
+          ([, mob]) =>
+            mob.zone === player.zone &&
+            mob.hp &&
+            !mob.hidden &&
+            Math.hypot(player.x - mob.x, player.y - mob.y) <= 512,
+        )
+        .sort(
+          ([, a], [, b]) =>
+            Math.hypot(player.x - a.x, player.y - a.y) -
+            Math.hypot(player.x - b.x, player.y - b.y),
+        );
+      if (!options.length) return;
+      const index = options.findIndex(([id]) => player.targetId === id);
+      room.send("field", { select: options[(index + 1) % options.length][0] });
     },
     move(dx, dy) {
       touch = { dx, dy };
@@ -765,6 +892,7 @@ export function launchHub({
       window.removeEventListener("keydown", capture);
       window.removeEventListener("keyup", release);
       window.removeEventListener("blur", clear);
+      scene?.rig?.destroy();
       lighting?.destroy();
       effects?.destroy();
       game.destroy(true);

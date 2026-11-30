@@ -54,6 +54,8 @@ export type Event = {
   x: number;
   y: number;
   amount?: number;
+  critical?: boolean;
+  combo?: number;
   radius?: number;
   duration?: number;
   slot?: number;
@@ -179,13 +181,15 @@ export class PracticeEncounter {
     if (!state || !member.hp) return false;
     const stats = statsFor(member);
     const bonus = now < state.heatHotUntil ? 0.3 : 0;
+    const roll = this.random();
+    const critical = element !== "burn" && roll > 0.92;
     const amount = Math.min(
       dummy.hp,
       damage(
         member.job === "Emberweaver" ? stats.magic : stats.physical,
-        power,
+        critical ? power * 1.35 : power,
         dummy.defense ?? BALANCE.combat.trainingDefense,
-        this.random(),
+        roll,
         bonus,
       ),
     );
@@ -195,14 +199,16 @@ export class PracticeEncounter {
       dummy.lastHitBy = member.session;
       if (now >= dummy.tauntedUntil) dummy.focus = member.session;
     }
-    state.frozenUntil = now + BALANCE.combat.hitStopMs;
+    state.frozenUntil = now + BALANCE.combat.hitStopMs + (critical ? 12 : 0);
     this.fx(
       member,
       element,
       dummy.x,
-      dummy.y - (dummy.visualHeight ?? 90) * 0.52,
+      dummy.y - (dummy.visualHeight ?? 70) * 0.52,
       {
         amount,
+        critical,
+        combo: skill ? undefined : state.combo + 1,
         skill,
         stage: "impact",
         target: dummy.id ?? TRAINING.id,
@@ -311,7 +317,7 @@ export class PracticeEncounter {
     );
 
     const origin = { x: member.x, y: member.y };
-    this.fx(member, skill.element, origin.x, origin.y - 62, {
+    this.fx(member, skill.element, origin.x, origin.y - 36, {
       skill: skill.id,
       stage: "cast",
       facing: member.direction,
@@ -354,9 +360,9 @@ export class PracticeEncounter {
         member,
         skill.element,
         aim.x,
-        aim.y - (targetInRange?.visualHeight ?? 90) * 0.52,
+        aim.y - (targetInRange?.visualHeight ?? 70) * 0.52,
         {
-          from: { x: origin.x + dx * 32, y: origin.y - 62 + dy * 12 },
+          from: { x: origin.x + dx * 32, y: origin.y - 36 + dy * 12 },
           duration,
           skill: skill.id,
           stage: "projectile",

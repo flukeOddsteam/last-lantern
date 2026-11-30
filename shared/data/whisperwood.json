@@ -119,8 +119,9 @@
       "ai": "passive",
       "attacks": ["bounce"],
       "size": "small",
-      "scale": 2,
-      "frame": 64
+      "scale": 1,
+      "frame": 256,
+      "standingHeight": 94
     },
     "twig-sprite": {
       "name": "Twig Sprite",
@@ -128,8 +129,9 @@
       "ai": "aggro",
       "attacks": ["acorn"],
       "size": "small",
-      "scale": 1.5,
-      "frame": 64
+      "scale": 1,
+      "frame": 256,
+      "standingHeight": 84
     },
     "burrow-rabbit": {
       "name": "Burrow Rabbit",
@@ -137,8 +139,9 @@
       "ai": "ambusher",
       "attacks": ["headbutt"],
       "size": "small",
-      "scale": 1.5,
-      "frame": 64
+      "scale": 1,
+      "frame": 256,
+      "standingHeight": 88
     },
     "creek-toad": {
       "name": "Creek Toad",
@@ -146,8 +149,9 @@
       "ai": "aggro",
       "attacks": ["tongue-pull", "leap"],
       "size": "medium",
-      "scale": 2,
-      "frame": 96
+      "scale": 1,
+      "frame": 256,
+      "standingHeight": 124
     },
     "thornback-boar": {
       "name": "Thornback Boar",
@@ -155,8 +159,9 @@
       "ai": "charger",
       "attacks": ["charge"],
       "size": "medium",
-      "scale": 2,
-      "frame": 96
+      "scale": 1,
+      "frame": 256,
+      "standingHeight": 138
     },
     "spore-cap": {
       "name": "Spore Cap",
@@ -164,8 +169,9 @@
       "ai": "caster",
       "attacks": ["poison-cloud"],
       "size": "small",
-      "scale": 1.5,
-      "frame": 64
+      "scale": 1,
+      "frame": 256,
+      "standingHeight": 84
     },
     "treeling": {
       "name": "Treeling",
@@ -173,8 +179,9 @@
       "ai": "ambusher",
       "attacks": ["root-spikes"],
       "size": "large",
-      "scale": 2.25,
-      "frame": 96
+      "scale": 1,
+      "frame": 256,
+      "standingHeight": 188
     },
     "gloam-wolf": {
       "name": "Gloam Wolf",
@@ -182,8 +189,9 @@
       "ai": "pack",
       "attacks": ["bite", "howl"],
       "size": "medium",
-      "scale": 2,
-      "frame": 96
+      "scale": 1,
+      "frame": 256,
+      "standingHeight": 136
     },
     "grandmother-bark": {
       "name": "Grandmother Bark",
@@ -197,7 +205,8 @@
       ],
       "size": "boss",
       "scale": 2,
-      "frame": 256
+      "frame": 256,
+      "standingHeight": 230
     }
   }
 }

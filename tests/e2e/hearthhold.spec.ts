@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
-import { WHISPERWOOD, WOOD_GATE } from "../../shared/whisperwood";
+import { HEARTHHOLD, WHISPERWOOD, WOOD_GATE } from "../../shared/index";
 
 async function create(page: Page, name: string) {
   await page.locator("#create [name=name]").fill(name);
@@ -64,6 +64,13 @@ test("register, create, move, see another player and chat in Hearthhold", async 
   );
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.locator("#loading")).toBeHidden();
+  const game = page.locator("#game");
+  await expect(game).toHaveAttribute("data-zoom", "1.00");
+  await page.mouse.move(540, 320);
+  await page.mouse.wheel(0, -400);
+  await expect(game).toHaveAttribute("data-zoom", "1.25");
+  await page.getByRole("button", { name: "Reset camera" }).click();
+  await expect(game).toHaveAttribute("data-zoom", "1.00");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator("#settings [name=movement]").selectOption("custom");
   await page.locator("#settings [name=keyRight]").selectOption("KeyL");
@@ -204,7 +211,7 @@ test("landscape touch client enters the hub with a native-resolution canvas", as
     await page.getByRole("button", { name: "Continue as guest" }).tap();
     await create(page, `Wick ${Date.now().toString(36)}`);
     await expect(
-      page.getByRole("button", { name: "Move right" }),
+      page.getByRole("group", { name: "Movement joystick" }),
     ).toBeVisible();
     const viewport = await page
       .locator("#game canvas:not(.light-layer, .combat-layer)")
@@ -221,8 +228,35 @@ test("landscape touch client enters the hub with a native-resolution canvas", as
     expect(viewport.width).toBe(Math.round(viewport.layout));
     expect(viewport.width).toBe(viewport.viewport);
     expect(viewport.height).toBe(viewport.viewportHeight);
+    const skill = await page
+      .getByRole("button", { name: "Shield Bash" })
+      .boundingBox();
+    expect(skill?.width).toBeGreaterThanOrEqual(44);
+    await expect(page.locator("#game")).toHaveAttribute("data-zoom", "0.75");
     await page.getByRole("button", { name: "Talk", exact: true }).tap();
     await expect(page.locator("#npc-name")).toHaveText("Elder Solenne");
+    await page.getByRole("button", { name: "Continue", exact: true }).tap();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    const touch = await context.newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        { x: 340, y: 190, id: 0 },
+        { x: 500, y: 190, id: 1 },
+      ],
+    });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [
+        { x: 281, y: 190, id: 0 },
+        { x: 570, y: 190, id: 1 },
+      ],
+    });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(page.locator("#game")).toHaveAttribute("data-zoom", "1.25");
   } finally {
     await context.close();
   }
@@ -244,6 +278,14 @@ test("both starter classes can use server-authoritative training combat", async 
   await expect(page.locator("#combat-resources")).toContainText("Heat 10");
   await page.getByRole("button", { name: "Dodge", exact: true }).click();
   await expect(page.locator("#hero-stamina")).toHaveJSProperty("value", 75);
+  const potion = page.getByRole("button", { name: "Use healing potion" });
+  await expect(potion).toBeDisabled();
+  await page.keyboard.down("ArrowRight");
+  await page.waitForTimeout(1050);
+  await page.keyboard.up("ArrowRight");
+  await expect(potion).toBeEnabled();
+  await potion.click();
+  await expect(page.locator("#potion-count")).toHaveText("2");
 
   const friend = await browser.newContext();
   try {
@@ -270,7 +312,10 @@ test("both starter classes can use server-authoritative training combat", async 
 test("enter Whisperwood and cast at its monsters in daylight and darkness", async ({
   page,
   request,
+  browser,
 }) => {
+  const capture = process.env.SPEC10_CAPTURE === "1";
+  if (capture) test.setTimeout(90_000);
   const api = "http://localhost:27568/api";
   const email = "whisperwood-review@example.com";
   const password = "whisperwood-browser-fixture";
@@ -310,8 +355,8 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
       account.id,
     );
     db.prepare('UPDATE "Character" SET x = ?, y = ? WHERE id = ?').run(
-      WOOD_GATE.x,
-      WOOD_GATE.y,
+      (capture ? HEARTHHOLD.spawn : WOOD_GATE).x,
+      (capture ? HEARTHHOLD.spawn : WOOD_GATE).y,
       character.id,
     );
   } finally {
@@ -327,7 +372,9 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
       new RegExp(value, "i"),
     );
   };
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize(
+    capture ? { width: 1920, height: 1080 } : { width: 1280, height: 800 },
+  );
   await page.addInitScript(
     (token) => sessionStorage.setItem("last-lantern.refresh", token),
     refreshToken,
@@ -336,6 +383,35 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
   await page.getByRole("button", { name: `${name} · Emberweaver` }).click();
   await expect(page.locator("#loading")).toBeHidden();
   await phase("day");
+  if (capture) {
+    await page.screenshot({
+      path: "docs/screenshots/spec10-hearthhold-1920-day.png",
+    });
+    await phase("night");
+    await page.screenshot({
+      path: "docs/screenshots/spec10-hearthhold-1920-night.png",
+    });
+    await phase("day");
+    await page.getByRole("button", { name: "Leave Hearthhold" }).click();
+    await expect(
+      page.getByRole("button", { name: `${name} · Emberweaver` }),
+    ).toBeVisible();
+    const db = new DatabaseSync("server/prisma/playwright.db");
+    try {
+      db.prepare('UPDATE "Character" SET x = ?, y = ? WHERE id = ?').run(
+        WOOD_GATE.x,
+        WOOD_GATE.y,
+        character.id,
+      );
+    } finally {
+      db.close();
+    }
+    await page.getByRole("button", { name: `${name} · Emberweaver` }).click();
+    await expect(page.locator("#loading")).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Travel", exact: true }),
+    ).toBeVisible();
+  }
   await page.keyboard.press("KeyE");
   await expect(page.locator("#map-name")).toHaveText("1-1 · Lantern Gate Path");
   await page.keyboard.down("ArrowRight");
@@ -345,7 +421,9 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
   await page.waitForTimeout(970);
   await page.keyboard.up("ArrowRight");
 
-  await page.keyboard.press("KeyE");
+  await page
+    .getByRole("button", { name: "Light lantern", exact: true })
+    .click();
   const post = page.getByRole("dialog", { name: "Lantern Post" });
   await expect(post).toBeVisible();
   await expect(post.getByRole("button", { name: /Light post/ })).toBeDisabled();
@@ -363,22 +441,22 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
     await expect(bolt).toBeEnabled();
     await bolt.click();
     await expect(bolt).toBeDisabled();
-    if (process.env.WHISPERWOOD_CAPTURE === "1" && time === "day") {
+    if (capture && time === "day") {
       await page.waitForTimeout(105);
       await page.screenshot({
-        path: "docs/screenshots/whisperwood-day-combat.png",
+        path: "docs/screenshots/spec10-whisperwood-1920-day.png",
       });
     }
     await expect(page.locator("#training-health")).not.toHaveText(before ?? "");
     await expect(curtain).toBeVisible();
-    if (process.env.WHISPERWOOD_CAPTURE === "1" && time === "night") {
+    if (capture && time === "night") {
       await page.waitForTimeout(82);
       await page.screenshot({
-        path: `docs/screenshots/whisperwood-${time}-combat.png`,
+        path: "docs/screenshots/spec10-whisperwood-1920-night.png",
       });
     }
   }
-  if (process.env.WHISPERWOOD_CAPTURE === "1") {
+  if (capture) {
     await page.getByRole("button", { name: "Leave world" }).click();
     await expect(
       page.getByRole("button", { name: `${name} · Emberweaver` }),
@@ -405,7 +483,12 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
       if (!overlay) return false;
       const pixels = overlay
         .getContext("2d")!
-        .getImageData(410, 380, 510, 200).data;
+        .getImageData(
+          overlay.width * 0.25,
+          overlay.height * 0.35,
+          overlay.width * 0.5,
+          overlay.height * 0.45,
+        ).data;
       for (let i = 0; i < pixels.length; i += 4)
         if (
           pixels[i] === 255 &&
@@ -417,7 +500,73 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
       return false;
     });
     await page.screenshot({
-      path: "docs/screenshots/whisperwood-grandmother-bark.png",
+      path: "docs/screenshots/spec10-elder-stump-1920-night.png",
     });
+    await page.getByRole("button", { name: "Leave world" }).click();
+    await expect(
+      page.getByRole("button", { name: `${name} · Emberweaver` }),
+    ).toBeVisible();
+    const phone = await browser.newContext({
+      viewport: { width: 844, height: 390 },
+      isMobile: true,
+      hasTouch: true,
+      deviceScaleFactor: 1,
+    });
+    try {
+      const map = WHISPERWOOD[3];
+      const [first, second] = map.spawns;
+      const x = Math.round((first.x + second.x) / 2) + 30;
+      const y = Math.round((first.y + second.y) / 2);
+      const db = new DatabaseSync("server/prisma/playwright.db");
+      try {
+        db.prepare(
+          'UPDATE "Character" SET map = ?, x = ?, y = ? WHERE id = ?',
+        ).run(map.id, x, y, character.id);
+      } finally {
+        db.close();
+      }
+      const phoneSession = await request.post(`${api}/auth/login`, {
+        data: { email, password },
+      });
+      expect(phoneSession.ok()).toBe(true);
+      const phoneToken = (await phoneSession.json()).refreshToken;
+      await phone.addInitScript(
+        (token) => sessionStorage.setItem("last-lantern.refresh", token),
+        phoneToken,
+      );
+      const handset = await phone.newPage();
+      await handset.goto("/play.html");
+      await handset
+        .getByRole("button", { name: `${name} · Emberweaver` })
+        .click();
+      await expect(
+        handset.getByRole("group", { name: "Movement joystick" }),
+      ).toBeVisible();
+      await expect(handset.locator("#map-name")).toHaveText(
+        `${map.id} · ${map.name}`,
+      );
+      await expect(handset.locator("#target-frame")).toBeVisible();
+      for (const [index, light] of ["day", "night"].entries()) {
+        await request.post(`${api}/admin/commands`, {
+          headers,
+          data: { command: `/time ${light}` },
+        });
+        await expect(handset.locator("#world-time")).toHaveText(
+          new RegExp(light, "i"),
+        );
+        const projectile = handset.getByRole("button", { name: "Ember Bolt" });
+        await expect(projectile).toBeEnabled();
+        await projectile.tap();
+        await handset.waitForTimeout(120);
+        await handset.screenshot({
+          path: `docs/screenshots/spec10-whisperwood-phone-${light}.png`,
+        });
+        await expect(handset.locator("#combat-resources")).toContainText(
+          `Heat ${(index + 1) * 10}`,
+        );
+      }
+    } finally {
+      await phone.close();
+    }
   }
 });

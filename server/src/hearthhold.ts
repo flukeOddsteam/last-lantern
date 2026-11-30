@@ -31,6 +31,9 @@ class Player extends Schema {
   level = 1;
   zone = 0;
   oil = 0;
+  potions = 0;
+  defeats = 0;
+  guildId: string | null = null;
   targetId = "";
   session = "";
   colors = "{}";
@@ -57,6 +60,8 @@ defineTypes(Player, {
   level: "uint16",
   zone: "uint8",
   oil: "uint16",
+  potions: "uint8",
+  defeats: "uint16",
   targetId: "string",
   session: "string",
   colors: "string",
@@ -145,7 +150,7 @@ const inputPayload = z.object({
   dy: z.number().int().min(-1).max(1),
 });
 const chatPayload = z.object({
-  scope: z.enum(["map", "world", "whisper"]),
+  scope: z.enum(["map", "world", "guild", "whisper"]),
   text: z.string().trim().min(1).max(160),
   target: z.string().max(20).optional(),
 });
@@ -162,6 +167,7 @@ export class Hearthhold extends Room<{ state: HubState }> {
   state = new HubState();
   private options!: Options;
   private forest!: Whisperwood;
+  private usingPotion = new Set<string>();
   private lastInteraction = new Map<string, number>();
   private encounter!: PracticeEncounter;
   private inputs = new Map<string, Input>();
@@ -248,6 +254,13 @@ export class Hearthhold extends Room<{ state: HubState }> {
       if (action.success && player?.online)
         this.encounter.act(player, action.data);
     });
+    this.onMessage("potion", (client) => {
+      const player = this.state.players.get(client.sessionId);
+      if (player?.online)
+        void this.potion(player).catch((error: unknown) =>
+          this.reportError(error),
+        );
+    });
     this.state.cycle = worldClock.read();
     this.clock.setInterval(() => {
       this.state.cycle = worldClock.read();
@@ -299,7 +312,20 @@ export class Hearthhold extends Room<{ state: HubState }> {
       where: { id: characterId, accountId: account.id },
     });
     if (!saved) throw new ServerError(403, "Character not available");
-    return saved;
+    const potion = await this.options.db.inventory.upsert({
+      where: { characterId_slot: { characterId: saved.id, slot: 0 } },
+      create: {
+        characterId: saved.id,
+        slot: 0,
+        itemId: "healing-potion",
+        quantity: 3,
+      },
+      update: {},
+    });
+    return {
+      ...saved,
+      potions: potion.itemId === "healing-potion" ? potion.quantity : 0,
+    };
   }
 
   onJoin(
@@ -329,6 +355,9 @@ export class Hearthhold extends Room<{ state: HubState }> {
       job: saved.job === "Emberweaver" ? "Emberweaver" : "Lanternguard",
       session: client.sessionId,
       level: saved.level,
+      guildId: saved.guildId,
+      potions: saved.potions,
+      defeats: prior?.id === saved.id ? prior.player.defeats : 0,
       zone,
       oil: prior?.id === saved.id ? prior.player.oil : 0,
       colors: JSON.stringify(saved.appearance),
@@ -468,6 +497,15 @@ export class Hearthhold extends Room<{ state: HubState }> {
           entry.client.send("chat", message);
     if (scope === "world")
       for (const entry of current.values()) entry.client.send("chat", message);
+    if (scope === "guild") {
+      if (!sender.guildId) {
+        client.send("notice", "Join a guild to use guild chat.");
+        return;
+      }
+      for (const entry of current.values())
+        if (entry.player.guildId === sender.guildId)
+          entry.client.send("chat", message);
+    }
     if (scope === "whisper") {
       const recipient = [...current.values()].find(
         (entry) => entry.player.name === target,
@@ -478,6 +516,53 @@ export class Hearthhold extends Room<{ state: HubState }> {
       }
       if (recipient.client !== client) recipient.client.send("chat", message);
       client.send("chat", message);
+    }
+  }
+
+  private async potion(player: Player) {
+    if (
+      !player.hp ||
+      player.hp === player.maxHp ||
+      !player.potions ||
+      this.usingPotion.has(player.id)
+    )
+      return;
+    this.usingPotion.add(player.id);
+    try {
+      const [spent] = await this.options.db.inventory.updateManyAndReturn({
+        where: {
+          characterId: player.id,
+          itemId: "healing-potion",
+          slot: 0,
+          quantity: { gt: 0 },
+        },
+        data: { quantity: { decrement: 1 } },
+      });
+      if (!spent) {
+        player.potions = 0;
+        return;
+      }
+      const owner = this.owners.get(player.session);
+      const live = (owner && current.get(owner)?.player) || player;
+      const recipient = live.id === player.id ? live : player;
+      recipient.potions = spent.quantity;
+      if (!recipient.hp) return;
+      const amount = Math.min(
+        recipient.maxHp - recipient.hp,
+        Math.ceil(recipient.maxHp * 0.4),
+      );
+      recipient.hp += amount;
+      if (amount)
+        this.broadcast("combat", {
+          owner: recipient.session,
+          zone: recipient.zone,
+          kind: "heal",
+          x: recipient.x,
+          y: recipient.y - 47,
+          amount,
+        });
+    } finally {
+      this.usingPotion.delete(player.id);
     }
   }
 

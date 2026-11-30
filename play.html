@@ -73,6 +73,7 @@
         <label class="toggle"><input type="checkbox" name="effects"> <span data-th="เสียงระฆังในเกม">World chimes</span></label>
         <button data-th="บันทึก">Save</button>
         <button type="button" data-close="settings-dialog" data-th="ปิด">Close</button>
+        <button type="button" id="settings-signout" data-th="ออกจากระบบ">Sign out</button>
       </form>
     </dialog>
     <dialog id="admin-dialog">
@@ -90,55 +91,89 @@
     <section id="world-panel" hidden>
       <div id="game" aria-label="Hearthhold game view"></div>
       <aside class="hero-frame hud-frame" aria-label="Character">
-        <canvas id="hud-portrait" width="64" height="64" aria-hidden="true"></canvas>
+        <div class="portrait-ring"><canvas id="hud-portrait" width="64" height="64" aria-hidden="true"></canvas><output id="hero-level"></output></div>
         <div class="hero-stats">
           <strong id="hero-name"></strong>
           <div class="resource health"><span>HP</span><progress id="hero-hp" aria-label="HP"></progress><output></output></div>
           <div class="resource mana"><span>MP</span><progress id="hero-mp" aria-label="MP"></progress><output></output></div>
           <div class="resource stamina"><span>STA</span><progress id="hero-stamina" aria-label="Stamina"></progress><output></output></div>
-          <output id="combat-resources"></output>
+          <div class="status-line"><output id="combat-resources"></output><div id="hero-buffs" aria-label="Status effects"></div></div>
         </div>
       </aside>
       <aside id="target-frame" class="hud-frame" aria-label="Target" hidden>
-        <output id="training-health" aria-label="Target health"></output>
-        <progress id="target-hp" aria-label="Target HP"></progress>
+        <img id="target-portrait" alt="" width="42" height="42">
+        <div><output id="training-health" aria-label="Target health"></output>
+          <small id="target-level"></small><progress id="target-hp" aria-label="Target HP"></progress>
+          <div id="boss-phases" aria-label="Boss phase" hidden><i></i><i></i></div></div>
+      </aside>
+      <output id="world-event" class="hud-frame" aria-live="polite" hidden></output>
+      <output id="combat-feed" aria-live="polite" hidden></output>
+      <aside id="quest-tracker" class="hud-frame">
+        <button type="button" id="quest-toggle" aria-expanded="true"><span data-th="ภารกิจ">Quest tracker</span><span aria-hidden="true">⌄</span></button>
+        <div id="quest-content"><strong data-th="แสงแรก">First Light</strong><p id="quest-objective"></p></div>
+        <div class="quick-tools">
+          <button type="button" data-icon="pin" id="quest-guide" aria-label="Guide to objective"></button>
+          <button type="button" data-icon="camera" id="reset-camera" aria-label="Reset camera"></button>
+          <button type="button" data-icon="emote" data-journal="emotes" aria-label="Emotes"></button>
+        </div>
       </aside>
       <aside class="map-frame hud-frame" aria-label="Minimap">
         <strong id="map-name"></strong>
         <canvas id="minimap" width="174" height="100" aria-label="Nearby terrain and landmarks"></canvas>
         <div class="map-clock"><output id="world-time" aria-label="World phase">Day</output><time id="world-clock"></time></div>
         <div class="map-clock"><output id="lantern-level"></output><output id="lantern-oil"></output></div>
+        <div class="map-tools">
+          <button type="button" data-icon="map" data-journal="map" aria-label="Map"></button>
+          <button type="button" data-icon="quest" data-journal="quests" aria-label="Quest journal"></button>
+          <button type="button" data-icon="bag" data-journal="bag" aria-label="Bag"></button>
+          <button type="button" data-icon="settings" id="map-settings" aria-label="Settings"></button>
+        </div>
       </aside>
-      <nav class="hotbar hud-frame" aria-label="Combat actions">
+      <nav class="hotbar" aria-label="Combat actions">
         <button id="attack" type="button"></button>
         <div id="skills" aria-label="Class skills"></div>
         <button id="dodge" type="button"></button>
+        <button id="potion" type="button" data-icon="potion" aria-label="Use healing potion"><kbd>Q</kbd><output id="potion-count"></output></button>
+        <button id="target-lock" type="button" data-icon="target" aria-label="Cycle target"><kbd>T</kbd></button>
       </nav>
+      <button id="talk" type="button" data-icon="talk" hidden><span id="context-label"></span><kbd>E</kbd></button>
+      <div id="joystick" role="group" aria-label="Movement joystick"><div id="joystick-knob"></div></div>
+      <dialog id="journal-dialog" class="hud-frame" aria-labelledby="journal-title">
+        <h2 id="journal-title"></h2>
+        <nav id="journal-tabs" aria-label="Journal sections"></nav>
+        <div id="journal-content"></div>
+        <button type="button" data-close="journal-dialog" data-th="ปิด">Close</button>
+      </dialog>
       <dialog id="lantern-post-dialog" class="hud-frame" aria-labelledby="lantern-post-title">
         <h2 id="lantern-post-title" data-th="เสาโคม">Lantern Post</h2>
         <p id="post-status"></p>
         <button type="button" id="light-post" data-th="จุดโคม · น้ำมัน 5">Light post · 5 oil</button>
+        <div id="post-map" aria-label="Whisperwood lantern route"></div>
         <div id="post-destinations"></div>
         <button type="button" data-close="lantern-post-dialog" data-th="ปิด">Close</button>
       </dialog>
-      <div class="world-hud">
-      <div class="world-actions">
-        <div class="touch" aria-label="Movement">
-          <button data-move="0,-1" aria-label="Move up">↑</button>
-          <button data-move="-1,0" aria-label="Move left">←</button>
-          <button data-move="0,1" aria-label="Move down">↓</button>
-          <button data-move="1,0" aria-label="Move right">→</button>
+      <aside class="world-hud hud-frame" aria-label="Chat">
+        <div class="chat-head">
+          <div id="chat-tabs" aria-label="Chat channel">
+            <button type="button" data-channel="world" data-th="โลก">World</button>
+            <button type="button" data-channel="map" aria-pressed="true" data-th="แผนที่">Map</button>
+            <button type="button" data-channel="party" disabled title="Join a party to use party chat" data-th="ปาร์ตี้">Party</button>
+            <button type="button" data-channel="guild" data-th="กิลด์">Guild</button>
+            <button type="button" data-channel="whisper" data-th="กระซิบ">Whisper</button>
+          </div>
+          <button type="button" id="chat-toggle" data-icon="talk" aria-label="Toggle chat" aria-expanded="true"></button>
         </div>
-        <button id="talk" data-th="คุย">Talk</button><button id="wave" data-th="โบกมือ">Wave</button><button id="sit" data-th="นั่ง">Sit</button><button id="leave" data-th="ออกจากเฮิร์ทโฮลด์">Leave Hearthhold</button>
-      </div>
-      <ul id="messages" aria-live="polite" aria-label="Chat history"></ul>
-      <form id="chat">
-        <select name="scope" aria-label="Chat channel"><option value="map" data-th="แผนที่">Map</option><option value="world" data-th="โลก">World</option><option value="whisper" data-th="กระซิบ">Whisper</option></select>
-        <input name="target" maxlength="20" aria-label="Player name" placeholder="Player name" hidden>
-        <input name="text" maxlength="160" aria-label="Message" placeholder="Message" required>
-        <button data-th="ส่ง">Send</button>
-      </form>
-      </div>
+        <div id="chat-body">
+          <ul id="messages" aria-live="polite" aria-label="Chat history"></ul>
+          <form id="chat">
+            <input type="hidden" name="scope" value="map">
+            <input name="target" maxlength="20" aria-label="Player name" placeholder="Player name" hidden>
+            <input name="text" maxlength="160" aria-label="Message" placeholder="Message" required>
+            <button type="submit" data-icon="send" aria-label="Send"></button>
+          </form>
+        </div>
+      </aside>
+      <button id="leave" class="leave-world" type="button" data-icon="exit" aria-label="Leave Hearthhold"></button>
     </section>
   </main>
   <script type="module" src="/src/play.js"></script>

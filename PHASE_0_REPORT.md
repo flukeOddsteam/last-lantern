@@ -42,3 +42,7 @@ The slicer finds gutters near the expected grid lines, flood-clears perimeter wh
 Whisperwood uses the approved monster key-pose designs. The runtime cels use nearest-neighbor transforms of those designs for idle, move, attack, hit, death and spawn. [Concepts](docs/art/concepts/whisperwood-monsters.png) · [Animation strips](docs/art/whisperwood/)
 
 [Grandmother Bark emissive strips](docs/art/whisperwood/grandmother-bark/) · [Starter combat FX and icons](docs/art/combat/)
+
+## Spec 10 replacement animation sheets
+
+Whisperwood’s nine actor designs now have generated frame-by-frame move-sets. Grandmother Bark has separate phase sheets and Twig Sprite has a separately drawn left-facing wand hand. [Generated sheets](docs/art/concepts/whisperwood-motion/) · [Palette-locked atlases](docs/art/whisperwood/) · [Per-clip GIFs](docs/art/previews/whisperwood/)

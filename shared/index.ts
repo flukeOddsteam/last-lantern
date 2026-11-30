@@ -36,7 +36,7 @@ export const HEARTHHOLD_TORCHES = [
   { x: 1080, y: 1770 },
 ] as const;
 
-export const HEARTHHOLD_BUILDING_HEIGHT = 288;
+export const HEARTHHOLD_BUILDING_HEIGHT = 252;
 
 export function isBuilding(kind: string) {
   return kind !== "lantern" && kind !== "campfire" && kind !== "circle";
