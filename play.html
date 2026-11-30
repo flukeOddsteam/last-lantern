@@ -109,24 +109,29 @@
       <output id="world-event" class="hud-frame" aria-live="polite" hidden></output>
       <output id="combat-feed" aria-live="polite" hidden></output>
       <aside id="quest-tracker" class="hud-frame">
-        <button type="button" id="quest-toggle" aria-expanded="true"><span data-th="ภารกิจ">Quest tracker</span><span aria-hidden="true">⌄</span></button>
-        <div id="quest-content"><strong data-th="แสงแรก">First Light</strong><p id="quest-objective"></p></div>
-        <div class="quick-tools">
-          <button type="button" data-icon="pin" id="quest-guide" aria-label="Guide to objective"></button>
-          <button type="button" data-icon="camera" id="reset-camera" aria-label="Reset camera"></button>
-          <button type="button" data-icon="emote" data-journal="emotes" aria-label="Emotes"></button>
+        <button type="button" id="quest-toggle" data-icon="quest" aria-label="Toggle quest tracker" aria-expanded="true" aria-controls="quest-panel"><span data-th="ภารกิจ">Quest tracker</span><span aria-hidden="true">⌄</span></button>
+        <div id="quest-panel" class="hud-panel">
+          <div id="quest-content"><strong data-th="แสงแรก">First Light</strong><p id="quest-objective"></p></div>
+          <div class="quick-tools">
+            <button type="button" data-icon="pin" id="quest-guide" aria-label="Guide to objective"></button>
+            <button type="button" data-icon="camera" id="reset-camera" aria-label="Reset camera"></button>
+            <button type="button" data-icon="emote" data-journal="emotes" aria-label="Emotes"></button>
+          </div>
         </div>
       </aside>
       <aside class="map-frame hud-frame" aria-label="Minimap">
-        <strong id="map-name"></strong>
-        <canvas id="minimap" width="174" height="100" aria-label="Nearby terrain and landmarks"></canvas>
-        <div class="map-clock"><output id="world-time" aria-label="World phase">Day</output><time id="world-clock"></time></div>
-        <div class="map-clock"><output id="lantern-level"></output><output id="lantern-oil"></output></div>
-        <div class="map-tools">
-          <button type="button" data-icon="map" data-journal="map" aria-label="Map"></button>
-          <button type="button" data-icon="quest" data-journal="quests" aria-label="Quest journal"></button>
-          <button type="button" data-icon="bag" data-journal="bag" aria-label="Bag"></button>
-          <button type="button" data-icon="settings" id="map-settings" aria-label="Settings"></button>
+        <button type="button" id="minimap-toggle" class="compact-trigger" data-icon="map" aria-label="Toggle minimap" aria-controls="minimap-panel" aria-expanded="true"></button>
+        <div id="minimap-panel" class="hud-panel">
+          <strong id="map-name"></strong>
+          <canvas id="minimap" width="174" height="100" aria-label="Nearby terrain and landmarks"></canvas>
+          <div class="map-clock"><output id="world-time" aria-label="World phase">Day</output><time id="world-clock"></time></div>
+          <div class="map-clock"><output id="lantern-level"></output><output id="lantern-oil"></output></div>
+          <div class="map-tools">
+            <button type="button" data-icon="map" data-journal="map" aria-label="Map"></button>
+            <button type="button" data-icon="quest" data-journal="quests" aria-label="Quest journal"></button>
+            <button type="button" data-icon="bag" data-journal="bag" aria-label="Bag"></button>
+            <button type="button" data-icon="settings" id="map-settings" aria-label="Settings"></button>
+          </div>
         </div>
       </aside>
       <nav class="hotbar" aria-label="Combat actions">
@@ -153,7 +158,8 @@
         <button type="button" data-close="lantern-post-dialog" data-th="ปิด">Close</button>
       </dialog>
       <aside class="world-hud hud-frame" aria-label="Chat">
-        <div class="chat-head">
+        <button type="button" id="chat-toggle" data-icon="talk" aria-label="Toggle chat" aria-controls="chat-body" aria-expanded="true"></button>
+        <div id="chat-body" class="hud-panel">
           <div id="chat-tabs" aria-label="Chat channel">
             <button type="button" data-channel="world" data-th="โลก">World</button>
             <button type="button" data-channel="map" aria-pressed="true" data-th="แผนที่">Map</button>
@@ -161,9 +167,7 @@
             <button type="button" data-channel="guild" data-th="กิลด์">Guild</button>
             <button type="button" data-channel="whisper" data-th="กระซิบ">Whisper</button>
           </div>
-          <button type="button" id="chat-toggle" data-icon="talk" aria-label="Toggle chat" aria-expanded="true"></button>
-        </div>
-        <div id="chat-body">
+
           <ul id="messages" aria-live="polite" aria-label="Chat history"></ul>
           <form id="chat">
             <input type="hidden" name="scope" value="map">

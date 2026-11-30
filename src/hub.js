@@ -15,7 +15,7 @@ import {
   characterArtwork,
 } from "@last-lantern/shared";
 import { hairTextures } from "./hairstyles.js";
-import { paintHearthhold } from "./hearthhold-ground.js";
+import { dressHearthhold, paintHearthhold } from "./hearthhold-ground.js";
 import { combatFxLayer, loadCombatFx } from "./combat-fx.js";
 import { lightingLayer } from "./lighting.js";
 import { loadWoodland, openWoodland } from "./whisperwood.js";
@@ -225,6 +225,7 @@ export function launchHub({
         tiles.add(name, 0, ...rect.slice(1, 5));
       this.atlas = tiles.getSourceImage();
       paintHearthhold(this, this.atlas, terrain);
+      dressHearthhold(this);
       this.labels = [
         { tag: this.dummyLabel, x: TRAINING.x, y: TRAINING.y + 8 },
       ];

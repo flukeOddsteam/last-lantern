@@ -8,6 +8,7 @@ import {
 } from "@last-lantern/shared";
 
 import { ACTOR_SCALE } from "./world-camera.js";
+import { scatterGroves, seededRandom, woodlandTrailY } from "./scenery.js";
 import { woodlandGround } from "./woodland-ground.js";
 
 const boss = "grandmother-bark";
@@ -128,6 +129,7 @@ export function openWoodland(scene, room, zone) {
   const live = new Map();
   const water = scene.add.graphics().setDepth(-90);
   objects.push(water);
+  const featureRoll = seededRandom(4793 + zone * 997);
   for (const { kind, x, y, w, h } of map.features) {
     if (kind === "water") {
       water
@@ -155,23 +157,63 @@ export function openWoodland(scene, room, zone) {
           art(
             scene,
             kind,
-            x + Math.min(w / 2, stride / 2) + col,
-            y + Math.min(h, row + stride),
-          ),
+            x + Math.min(w / 2, stride / 2) + col + (featureRoll() - 0.5) * 24,
+            y +
+              Math.min(h, row + stride) +
+              (featureRoll() - 0.5) * (kind === "tree" ? 72 : 16),
+          ).setScale(0.88 + featureRoll() * 0.24),
         );
   }
-  for (let x = 75, i = 0; x < map.width - 64; x += 138, i++)
-    for (const side of [-1, 1]) {
-      const y = map.middle + side * (233 + ((i * 27) % 176));
-      if (
-        !forestWalkable(zone, x, y) ||
-        (zone === 10 && Math.abs(x - map.eventPoint.x) < 600)
-      )
-        continue;
-      const kind = i % 7 === 3 ? "mushroom" : i % 9 === 4 ? "log" : "tree";
-      const prop = art(scene, kind, x, y).setScale(0.65 + (i % 3) * 0.15);
-      objects.push(prop);
-    }
+  const roll = seededRandom(7411 + zone * 1039);
+  const groves = [];
+  for (let x = 245; x < map.width - 230; x += 330 + roll() * 470) {
+    const bank = roll() < 0.45 ? -1 : 1;
+    groves.push([
+      x,
+      map.middle + bank * (170 + roll() * 390),
+      140 + roll() * 150,
+      5 + roll() * 7,
+    ]);
+    if (roll() > 0.23)
+      groves.push([
+        x + roll() * 255,
+        map.middle - bank * (270 + roll() * 440),
+        160 + roll() * 155,
+        6 + roll() * 6,
+      ]);
+  }
+  const protectedPoints = [
+    map.west,
+    map.east,
+    map.post,
+    map.chest,
+    map.eventPoint,
+    ...map.spawns,
+    ...map.nodes,
+  ];
+  objects.push(
+    ...scatterGroves(scene, groves, 1811 + zone * 233, (x, y, kind) => {
+      const tree = kind === "tree";
+      // A canopy north of the road is harmless. Keep taller props south of it
+      // farther back so they cannot hide the fighting lane.
+      const trail = y - woodlandTrailY(map, x);
+      const margin = tree && trail > 0 ? 210 : 90;
+      return (
+        forestWalkable(zone, x, y) &&
+        Math.abs(trail) > margin &&
+        protectedPoints.every(
+          (point) =>
+            Math.hypot(x - point.x, y - point.y - (tree ? 55 : 0)) >
+            (tree ? 120 : 67),
+        ) &&
+        (zone !== 10 ||
+          Math.hypot(
+            (x - map.eventPoint.x) / 530,
+            (y - map.eventPoint.y) / 420,
+          ) > 1)
+      );
+    }),
+  );
   for (const [where, point, phrase] of [
     ["west", map.west, zone === 1 ? "Hearthhold" : WHISPERWOOD[zone - 2].name],
     ...(zone < 10 ? [["east", map.east, WHISPERWOOD[zone].name]] : []),

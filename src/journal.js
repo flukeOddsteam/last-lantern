@@ -6,6 +6,7 @@ import {
   WOOD_GATE,
 } from "@last-lantern/shared";
 
+import { traceWoodlandTrail } from "./scenery.js";
 import fx from "../shared/data/combat-fx.json";
 
 const $ = (id) => document.getElementById(id);
@@ -54,13 +55,9 @@ export function journal(artRoot, text, actions) {
       ctx.fill();
     }
     if (zone) {
-      ctx.fillStyle = "#b28c5f";
-      ctx.fillRect(
-        x(zone.west.x),
-        y(zone.middle) - 4,
-        x(zone.east.x) - x(zone.west.x),
-        8,
-      );
+      ctx.strokeStyle = "#b28c5f";
+      ctx.lineWidth = 5;
+      traceWoodlandTrail(ctx, zone, x, y);
       for (const feature of zone.features) {
         ctx.fillStyle = feature.kind === "water" ? "#487991" : "#59755b";
         ctx.fillRect(
@@ -174,7 +171,8 @@ export function journal(artRoot, text, actions) {
     update(local, state) {
       const changed =
         player?.potions !== local.potions || player?.zone !== local.zone;
-      player = local;
+      const { id, zone, potions, job, x, y, defeats } = local;
+      player = { id, zone, potions, job, x, y, defeats };
       const stageKey = `last-lantern.first-light.${player.id}`;
       const remembered = Number(sessionStorage.getItem(stageKey)) || 0;
       const post = state.woodland?.get(`${player.zone}:post`);
@@ -198,13 +196,13 @@ export function journal(artRoot, text, actions) {
       ][stage];
       $("quest-objective").textContent = objective;
       if (changed && dialog.open) render(current);
-      const zone = WHISPERWOOD[player.zone - 1];
+      const map = WHISPERWOOD[player.zone - 1];
       destination =
         stage < 3
-          ? zone
+          ? map
             ? stage === 2
-              ? zone.eventPoint
-              : zone.post
+              ? map.eventPoint
+              : map.post
             : WOOD_GATE
           : undefined;
       return destination;

@@ -7,6 +7,7 @@ import {
   SKILLS,
   WHISPERWOOD,
 } from "@last-lantern/shared";
+import { traceWoodlandTrail } from "./scenery.js";
 import fx from "../shared/data/combat-fx.json";
 
 const $ = (id) => document.getElementById(id);
@@ -259,6 +260,7 @@ export function gameHud(artRoot, text, sendCombat) {
         const next = `${label} · ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
         if (banner.textContent !== next) banner.textContent = next;
       }
+      if ($("minimap-panel").hidden) return;
       const scale = 1 / (map ? 9 : 15);
       const x = (world) => Math.round((world - player.x) * scale + width / 2);
       const y = (world) => Math.round((world - player.y) * scale + height / 2);
@@ -278,10 +280,14 @@ export function gameHud(artRoot, text, sendCombat) {
       if (map) {
         ctx.strokeStyle = "#877052";
         ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.moveTo(x(map.west.x), y(map.middle));
-        ctx.lineTo(x(map.east.x), y(map.middle));
-        ctx.stroke();
+        traceWoodlandTrail(
+          ctx,
+          map,
+          x,
+          y,
+          Math.max(map.west.x, player.x - width / scale / 2 - 48),
+          Math.min(map.east.x, player.x + width / scale / 2 + 48),
+        );
         for (const feature of map.features) {
           ctx.fillStyle = feature.kind === "water" ? "#39646a" : "#4b5844";
           ctx.fillRect(

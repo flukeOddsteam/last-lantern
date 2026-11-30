@@ -228,6 +228,26 @@ test("landscape touch client enters the hub with a native-resolution canvas", as
     expect(viewport.width).toBe(Math.round(viewport.layout));
     expect(viewport.width).toBe(viewport.viewport);
     expect(viewport.height).toBe(viewport.viewportHeight);
+    const panels = [
+      ["Toggle quest tracker", "#quest-panel"],
+      ["Toggle minimap", "#minimap-panel"],
+      ["Toggle chat", "#chat-body"],
+    ];
+    for (const [label, id] of panels) {
+      await expect(page.locator(id)).toBeHidden();
+      await expect(page.getByRole("button", { name: label })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+    }
+    for (const [label, id] of panels) {
+      const toggle = page.getByRole("button", { name: label });
+      await toggle.tap();
+      await expect(page.locator(id)).toBeVisible();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    }
+    await expect(page.locator("#minimap-panel")).toBeHidden();
+    await page.getByRole("button", { name: "Toggle chat" }).tap();
     const skill = await page
       .getByRole("button", { name: "Shield Bash" })
       .boundingBox();
@@ -284,8 +304,14 @@ test("both starter classes can use server-authoritative training combat", async 
   await page.waitForTimeout(1050);
   await page.keyboard.up("ArrowRight");
   await expect(potion).toBeEnabled();
-  await potion.click();
+  await page.getByRole("button", { name: "Bag", exact: true }).click();
+  const bag = page.getByRole("dialog", { name: "Bag" });
+  await bag.getByRole("button", { name: "Healing potion ×3" }).click();
+  await expect(
+    bag.getByRole("button", { name: "Healing potion ×2" }),
+  ).toBeVisible();
   await expect(page.locator("#potion-count")).toHaveText("2");
+  await bag.getByRole("button", { name: "Close" }).click();
 
   const friend = await browser.newContext();
   try {
@@ -314,7 +340,9 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
   request,
   browser,
 }) => {
-  const capture = process.env.SPEC10_CAPTURE === "1";
+  const polish = process.env.HUD_POLISH_CAPTURE === "1";
+  const capture = polish || process.env.SPEC10_CAPTURE === "1";
+  const capturePrefix = polish ? "polish" : "spec10";
   if (capture) test.setTimeout(90_000);
   const api = "http://localhost:27568/api";
   const email = "whisperwood-review@example.com";
@@ -385,11 +413,11 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
   await phase("day");
   if (capture) {
     await page.screenshot({
-      path: "docs/screenshots/spec10-hearthhold-1920-day.png",
+      path: `docs/screenshots/${capturePrefix}-hearthhold-1920-day.png`,
     });
     await phase("night");
     await page.screenshot({
-      path: "docs/screenshots/spec10-hearthhold-1920-night.png",
+      path: `docs/screenshots/${capturePrefix}-hearthhold-1920-night.png`,
     });
     await phase("day");
     await page.getByRole("button", { name: "Leave Hearthhold" }).click();
@@ -444,7 +472,7 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
     if (capture && time === "day") {
       await page.waitForTimeout(105);
       await page.screenshot({
-        path: "docs/screenshots/spec10-whisperwood-1920-day.png",
+        path: `docs/screenshots/${capturePrefix}-whisperwood-1920-day.png`,
       });
     }
     await expect(page.locator("#training-health")).not.toHaveText(before ?? "");
@@ -452,7 +480,7 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
     if (capture && time === "night") {
       await page.waitForTimeout(82);
       await page.screenshot({
-        path: "docs/screenshots/spec10-whisperwood-1920-night.png",
+        path: `docs/screenshots/${capturePrefix}-whisperwood-1920-night.png`,
       });
     }
   }
@@ -500,7 +528,7 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
       return false;
     });
     await page.screenshot({
-      path: "docs/screenshots/spec10-elder-stump-1920-night.png",
+      path: `docs/screenshots/${capturePrefix}-elder-stump-1920-night.png`,
     });
     await page.getByRole("button", { name: "Leave world" }).click();
     await expect(
@@ -559,7 +587,7 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
         await projectile.tap();
         await handset.waitForTimeout(120);
         await handset.screenshot({
-          path: `docs/screenshots/spec10-whisperwood-phone-${light}.png`,
+          path: `docs/screenshots/${capturePrefix}-whisperwood-phone-${light}.png`,
         });
         await expect(handset.locator("#combat-resources")).toContainText(
           `Heat ${(index + 1) * 10}`,
