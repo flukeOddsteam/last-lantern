@@ -18,7 +18,7 @@ test("shop, equip, defeat a monster, loot, and spend level-up points", async ({
   let auth = await request.post(`${api}/auth/register`, { data: credentials });
   if (auth.status() !== 201)
     auth = await request.post(`${api}/auth/login`, { data: credentials });
-  expect(auth.ok()).toBe(true);
+  expect(auth.ok(), `Fixture auth HTTP ${auth.status()}`).toBe(true);
   const { accessToken, refreshToken, account } = await auth.json();
   const headers = { Authorization: `Bearer ${accessToken}` };
   const name = `Aster ${Date.now().toString(36)}`;
@@ -74,10 +74,17 @@ test("shop, equip, defeat a monster, loot, and spend level-up points", async ({
       (refresh) => sessionStorage.setItem("last-lantern.refresh", refresh),
       token,
     );
-    await screen.goto("/play.html");
+    await screen.goto("/play.html?lang=en");
   };
+  let firstJoin = true;
   const join = async (screen: Page) => {
     await joinButton(screen).click();
+    if (firstJoin) {
+      await screen
+        .getByRole("button", { name: "Skip opening", exact: true })
+        .click();
+      firstJoin = false;
+    }
     await expect(screen.locator("#loading")).toBeHidden();
     await expect(screen.locator("#hero-name")).toHaveText(name);
   };

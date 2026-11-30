@@ -1,6 +1,9 @@
 import "./play.css";
 import "./world-hud.css";
 import "./progression.css";
+import "./chapter.css";
+import { chapterUi } from "./chapter-ui.js";
+import { worldAudio } from "./world-audio.js";
 import { Client } from "@colyseus/sdk";
 import {
   HAIRSTYLES,
@@ -33,8 +36,12 @@ let previewHair;
 let entryGeneration = 0;
 let refreshing;
 let moderator = false;
+const languageQuery = new URLSearchParams(location.search).get("lang");
+let entryLanguage = ["en", "th"].includes(languageQuery)
+  ? languageQuery
+  : sessionStorage.getItem("last-lantern.language");
 let settings = {
-  language: "en",
+  language: entryLanguage ?? "th",
   lighting: "full",
   effects: true,
   movement: "both",
@@ -50,7 +57,8 @@ const localized = [...document.querySelectorAll("[data-th]")].map((node) => [
   node.textContent,
 ]);
 let phase;
-let audio;
+let biome;
+const audio = worldAudio();
 const thai = { dawn: "รุ่งสาง", day: "กลางวัน", dusk: "พลบค่ำ", night: "กลางคืน" };
 const text = (en, th) => (settings.language === "th" ? th : en);
 const thaiDialogue = {
@@ -73,32 +81,13 @@ const thaiDialogue = {
 };
 
 function chime() {
-  const volume = (settings.volume ?? 70) / 100;
-  if (!settings.effects || !volume || !audio || audio.state !== "running")
-    return;
-  const oscillation = audio.createOscillator();
-  const gain = audio.createGain();
-  oscillation.type = "sine";
-  oscillation.frequency.value = 587.33;
-  gain.gain.setValueAtTime(0.07 * volume, audio.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.27);
-  oscillation.connect(gain).connect(audio.destination);
-  oscillation.start();
-  oscillation.stop(audio.currentTime + 0.28);
+  audio.cue("ui");
 }
-document.addEventListener(
-  "pointerdown",
-  () => {
-    if (!settings.effects || typeof AudioContext === "undefined") return;
-    audio ??= new AudioContext();
-    void audio.resume().catch(() => {});
-  },
-  { passive: true },
-);
 
 function setPhase(value) {
   if (phase && value !== phase) chime();
   phase = value;
+  audio.scene(biome, phase);
   $("world-time").textContent = text(
     value[0].toUpperCase() + value.slice(1),
     thai[value],
@@ -106,8 +95,17 @@ function setPhase(value) {
 }
 
 function applyPreferences(result) {
-  settings = result.settings;
+  settings = {
+    music: true,
+    ...result.settings,
+    language: entryLanguage ?? result.settings.language,
+  };
   moderator = result.moderator;
+  audio.settings(settings);
+  localize();
+}
+function localize() {
+  $("entry-language").value = settings.language;
   document.documentElement.lang = settings.language;
   for (const [node, en] of localized)
     node.textContent = text(en, node.dataset.th);
@@ -117,6 +115,7 @@ function applyPreferences(result) {
   $("logout").textContent = text("Sign out", "ออกจากระบบ");
   $("open-admin").hidden = !moderator;
   if (phase) setPhase(phase);
+  chapter.locale();
 }
 
 function feedback(message) {
@@ -184,6 +183,9 @@ function show(id) {
     $("lantern-post-dialog").close();
   if (id !== "world-panel") {
     progression.reset();
+    chapter.reset();
+    biome = undefined;
+    audio.scene(undefined);
     if ($("journal-dialog").open) $("journal-dialog").close();
   }
   document.body.classList.toggle("in-world", id === "world-panel");
@@ -238,6 +240,7 @@ async function enter(character) {
       return;
     }
     room = connection;
+    chapter.character(character.id);
     room.reconnection.minUptime = 0;
     $("messages").replaceChildren();
     room.onMessage("chat", (message) =>
@@ -249,7 +252,23 @@ async function enter(character) {
     room.onMessage("emote", ({ session }) => world?.wave(session));
     room.onMessage("combat", (event) => {
       world?.combatEffect(event);
-      if (event.owner === room?.sessionId) hud.combatFeedback(event);
+      if (event.owner === room?.sessionId) {
+        hud.combatFeedback(event);
+        const cue =
+          event.stage === "cast"
+            ? "cast"
+            : event.amount && event.stage === "impact"
+              ? "hit"
+              : {
+                  slash: "cast",
+                  magic: "cast",
+                  dust: "dodge",
+                  "item-loot": "loot",
+                  loot: "loot",
+                  "level-up": "level-up",
+                }[event.kind];
+        if (cue) audio.cue(cue);
+      }
       if (event.kind === "cooldown" && event.owner === room?.sessionId)
         hud.cooldown(event.slot, event.duration);
     });
@@ -257,7 +276,13 @@ async function enter(character) {
       if (room === connection) showPostMenu(menu);
     });
     room.onMessage("progress", (progress) => {
-      if (room === connection) progression.update(progress);
+      if (room === connection) {
+        progression.update(progress);
+        chapter.receive(progress.chapter);
+      }
+    });
+    room.onMessage("chapter-panel", (panel) => {
+      if (room === connection) chapter.open(panel);
     });
     room.onMessage("shop", (vendor) => {
       if (room === connection) progression.openShop(vendor);
@@ -276,6 +301,8 @@ async function enter(character) {
       void roster().catch(() => show("entry"));
     });
     show("world-panel");
+    biome = "hearthhold";
+    audio.scene(biome, phase);
     hud.setup(character.job);
     progression.character(character.job);
     $("map-name").textContent = text("Hearthhold", "เฮิร์ทโฮลด์");
@@ -287,6 +314,8 @@ async function enter(character) {
       room,
       onNearby: feedback,
       onMap: (map) => {
+        biome = map ? "whisperwood" : "hearthhold";
+        audio.scene(biome, phase);
         $("map-name").textContent = map
           ? `${map.id} · ${text(map.name, map.nameTh)}`
           : text("Hearthhold", "เฮิร์ทโฮลด์");
@@ -307,8 +336,22 @@ async function enter(character) {
         progression.portrait(source);
       },
       onMinimap(local, state) {
-        hud.map(local, state, diary.update(local, state));
+        diary.update(local);
+        progression.lantern(state.lanternLevel);
+        const next = chapter.update(local, state);
+        if (
+          questGoal &&
+          (!next || questGoal.x !== next.x || questGoal.y !== next.y)
+        )
+          world?.guide();
+        questGoal = next;
+        hud.map(local, state, questGoal);
       },
+      questGoal: () => questGoal,
+      chapterStage: chapter.active,
+      ember: chapter,
+      onStep: () => audio.cue("step"),
+      onChapter: sendChapter,
       onGuided(active) {
         $("quest-guide").setAttribute("aria-pressed", String(active));
       },
@@ -326,12 +369,15 @@ async function enter(character) {
             light: ["Light lantern", "จุดโคม"],
             gather: ["Gather", "เก็บ"],
             interact: ["Interact", "โต้ตอบ"],
+            board: ["Daily quests", "ภารกิจรายวัน"],
+            lantern: ["Last Lantern", "โคมสุดท้าย"],
           };
           const label = text(...labels[action]);
           $("context-label").textContent = label;
           button.setAttribute("aria-label", label);
           button.dataset.language = settings.language;
-          glyph(button, action);
+          glyph(button, { board: "quest", lantern: "light" }[action] ?? action);
+          button.dataset.icon = action;
         }
         button.style.left = `${point.x}px`;
         button.style.top = `${point.y}px`;
@@ -342,8 +388,32 @@ async function enter(character) {
           room?.send("progress", { kind: "shop", vendor: id });
           return;
         }
-        $("npc-name").textContent = name;
-        $("npc-line").textContent = text(line, thaiDialogue[id] ?? line);
+        const stage = chapter.active();
+        const story =
+          id === "garrick" && stage === "wake"
+            ? [
+                "At the dummy, land an attack, dodge, and try skills 1 and 2. Then report back.",
+                "โจมตีหุ่นฝึก หลบ และลองใช้ทักษะ 1 กับ 2 แล้วกลับมารายงาน",
+              ]
+            : id === "garrick" && stage === "report"
+              ? [
+                  "Good work. Find Elder Solenne in Lantern Plaza.",
+                  "ทำได้ดี ไปพบผู้อาวุโสโซเลนน์ที่ลานโคมเถอะ",
+                ]
+              : id === "solenne" && stage === "solenne"
+                ? [
+                    "Take the south gate to Whisperwood. Collect five oil from the supply cache, light a trail post, then bring oil to the Last Lantern.",
+                    "ออกประตูใต้ไปป่ากระซิบ เก็บน้ำมันห้าหน่วยจากหีบเสบียง จุดเสาโคม แล้วนำน้ำมันมาที่โคมสุดท้าย",
+                  ]
+                : undefined;
+        if (story) sendChapter(id);
+        $("npc-name").textContent = text(
+          name,
+          { solenne: "ผู้อาวุโสโซเลนน์", garrick: "กัปตันการ์ริก" }[id] ?? name,
+        );
+        $("npc-line").textContent = story
+          ? text(...story)
+          : text(line, thaiDialogue[id] ?? line);
         $("npc-portrait").src = new URL(
           `hearthhold/${id}-portrait.png`,
           artRoot,
@@ -440,6 +510,19 @@ $("leave").onclick = guarded(async () => {
 function sendCombat(action) {
   if (room?.connection.isOpen) room.send("combat", action);
 }
+let questGoal;
+function sendChapter(action) {
+  if (room?.connection.isOpen) room.send("chapter", action);
+}
+const chapter = chapterUi(artRoot, text, sendChapter, audio);
+$("entry-language").onchange = () => {
+  entryLanguage = $("entry-language").value;
+  sessionStorage.setItem("last-lantern.language", entryLanguage);
+  settings.language = entryLanguage;
+  document.documentElement.lang = entryLanguage;
+  localize();
+};
+localize();
 const hud = gameHud(artRoot, text, sendCombat);
 const sendPotion = () => {
   if (room?.connection.isOpen) room.send("potion");
@@ -474,7 +557,7 @@ $("quest-guide").onclick = () => {
   const guide = $("quest-guide");
   const active = guide.getAttribute("aria-pressed") === "true";
   if (active) world?.guide();
-  else if (diary.objective()) world?.guide(diary.objective());
+  else if (questGoal) world?.guide(questGoal);
 };
 
 const compactHud = matchMedia(
@@ -669,11 +752,14 @@ $("settings-signout").onclick = () => {
 settingsForm.onsubmit = guarded(async (event) => {
   const form = event.currentTarget;
   const input = fields(form);
+  entryLanguage = undefined;
+  sessionStorage.removeItem("last-lantern.language");
   applyPreferences(
     await request("settings", {
       ...input,
       volume: Number(input.volume),
       effects: form.elements.effects.checked,
+      music: form.elements.music.checked,
     }),
   );
   $("settings-dialog").close();

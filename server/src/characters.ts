@@ -5,7 +5,14 @@ import {
   type Response,
 } from "express";
 import { z } from "zod";
-import { BALANCE, CLASSES, HEARTHHOLD, RACES } from "@last-lantern/shared";
+import {
+  BALANCE,
+  CHAPTER,
+  CHAPTER_ID,
+  CLASSES,
+  RACES,
+  initialChapter,
+} from "@last-lantern/shared";
 import type { PrismaClient } from "../generated/client.js";
 import { Prisma } from "../generated/client.js";
 import type { accountAuth } from "./auth.js";
@@ -63,12 +70,17 @@ export function characterRoutes(
       return;
     }
     try {
+      const repeat =
+        (await db.character.count({ where: { accountId: account.id } })) > 0;
       const character = await db.character.create({
         data: {
           ...parsed.data,
           accountId: account.id,
           gold: BALANCE.progression.starterGold,
-          ...HEARTHHOLD.spawn,
+          ...CHAPTER.wake,
+          quests: {
+            create: { questId: CHAPTER_ID, state: initialChapter(repeat) },
+          },
         },
         select: fields,
       });

@@ -185,9 +185,9 @@ export const TOWNSFOLK = [
   [
     "garrick",
     "Captain Garrick",
-    1235,
-    1870,
-    "Keep your boots inside the palisade for now. We'll practice drills soon.",
+    1200,
+    965,
+    "Come to the practice yard. I’ll show you how to keep your footing.",
   ],
 ] as const;
 
@@ -222,3 +222,4 @@ export type { Job, CombatFacing } from "./combat.js";
 
 export * from "./whisperwood.js";
 export * from "./progression.js";
+export * from "./chapter.js";

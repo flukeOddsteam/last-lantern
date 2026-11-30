@@ -1,0 +1,4 @@
+CREATE TABLE "LanternFund" (
+    "id" INTEGER NOT NULL PRIMARY KEY,
+    "oil" INTEGER NOT NULL DEFAULT 0
+);

@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Slice the opening storyboards and the eight Ember key frames."""
+from collections import deque
+from pathlib import Path
+import argparse
+from PIL import Image
+
+cli = argparse.ArgumentParser(__doc__)
+cli.add_argument('opening', type=Path)
+cli.add_argument('ember', type=Path)
+args = cli.parse_args()
+root = Path(__file__).resolve().parents[2]
+runtime = root / 'public/art/chapter'
+reference = root / 'docs/art/chapter'
+previews = root / 'docs/art/previews'
+for folder in (runtime, reference, previews):
+    folder.mkdir(parents=True, exist_ok=True)
+
+def cells(image, rows, cols):
+    w, h = image.size
+    for row in range(rows):
+        for col in range(cols):
+            yield image.crop((round(col*w/cols), round(row*h/rows),
+                              round((col+1)*w/cols), round((row+1)*h/rows)))
+
+opening = Image.open(args.opening).convert('RGB')
+opening.save(reference / 'opening-board.webp', quality=88)
+for index, panel in enumerate(cells(opening, 2, 2)):
+    panel.save(runtime / f'opening-{index}.webp', quality=88)
+
+ember = Image.open(args.ember).convert('RGBA')
+ember.save(reference / 'ember-keyframes.png', optimize=True)
+sprites = []
+for cell in cells(ember, 2, 4):
+    w, h = cell.size
+    pixels = cell.load()
+    seen = set()
+    border = deque([(x, 0) for x in range(w)] + [(x, h-1) for x in range(w)] +
+                   [(0, y) for y in range(h)] + [(w-1, y) for y in range(h)])
+    while border:
+        x, y = border.popleft()
+        if not (0 <= x < w and 0 <= y < h) or (x, y) in seen:
+            continue
+        seen.add((x, y))
+        r, g, b, _ = pixels[x, y]
+        if r > 100 and b > 75 and b > g * 1.45:
+            pixels[x, y] = (0, 0, 0, 0)
+            border.extend(((x-1, y), (x+1, y), (x, y-1), (x, y+1)))
+    sprites.append(cell.crop(cell.getbbox()))
+sheet = Image.new('RGBA', (48 * 8, 48))
+scale = 38 / max(max(sprite.size) for sprite in sprites)
+for index, sprite in enumerate(sprites):
+    sprite = sprite.resize(tuple(round(value * scale) for value in sprite.size), Image.Resampling.NEAREST)
+    sheet.paste(sprite, (index * 48 + (48-sprite.width)//2, 43-sprite.height))
+sheet = sheet.quantize(colors=32, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert('RGBA')
+sheet.save(runtime / 'ember.png')
+sheet.save(reference / 'ember.png')
+frames = list(cells(sheet, 1, 8))
+if any(frame.getbbox()[3] != 43 for frame in frames) or len(sheet.getcolors(33)) > 32:
+    raise ValueError('Ember sheet is misaligned or out of palette')
+if len({frame.tobytes() for frame in frames}) != 8:
+    raise ValueError('Duplicate Ember frame')
+for index, clip in enumerate(('float', 'talk')):
+    enlarged = [frame.resize((144, 144), Image.Resampling.NEAREST) for frame in frames[index*4:index*4+4]]
+    enlarged[0].save(previews / f'ember-{clip}.gif', save_all=True,
+                     append_images=enlarged[1:], duration=145, loop=0, disposal=2)

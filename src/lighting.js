@@ -44,6 +44,7 @@ export function lightingLayer(parent) {
       creatures = [],
       braziers = [],
       arena,
+      lanternLevel = HEARTHHOLD.lanternLevel,
     ) {
       if (canvas.width !== camera.width || canvas.height !== camera.height) {
         canvas.width = camera.width;
@@ -61,7 +62,12 @@ export function lightingLayer(parent) {
       const pools = forest
         ? [...forest, ...braziers]
         : [
-            [lantern.x, lantern.y - 70, ART.tile * 4, 0.98],
+            [
+              lantern.x,
+              lantern.y - 70,
+              ART.tile * (4 + 2 * (lanternLevel - HEARTHHOLD.lanternLevel)),
+              0.98,
+            ],
             [campfire.x, campfire.y - 17, 110, 0.93],
             ...HEARTHHOLD_TORCHES.map(({ x, y }) => [x, y - 69, 95, 0.83]),
           ];

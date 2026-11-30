@@ -148,3 +148,26 @@ test("respawn grants exactly three seconds of immunity even after a missed tick"
   );
   expect(encounter.receive(fighter, 20, fighter.x, fighter.y, 5500)).toBe(true);
 });
+
+test("unequipping and re-equipping HP and MP gear cannot restore spent resources", () => {
+  const { fighter, encounter } = practice("Emberweaver");
+  const base = { hp: fighter.maxHp, mana: fighter.maxMana };
+  fighter.gear = { VIT: 25, WIS: 25, INT: 15 };
+  encounter.refresh(fighter);
+  expect(fighter.maxHp).toBeGreaterThan(base.hp);
+  expect(fighter.maxMana).toBeGreaterThan(base.mana);
+  fighter.hp = 4;
+  fighter.mana = 0;
+  for (const gear of [{}, { VIT: 25, WIS: 25, INT: 15 }]) {
+    fighter.gear = gear;
+    encounter.refresh(fighter);
+    expect(fighter.hp).toBe(4);
+    expect(fighter.mana).toBe(0);
+  }
+  fighter.hp = fighter.maxHp;
+  fighter.mana = fighter.maxMana;
+  fighter.gear = {};
+  encounter.refresh(fighter);
+  expect(fighter.hp).toBe(base.hp);
+  expect(fighter.mana).toBe(base.mana);
+});

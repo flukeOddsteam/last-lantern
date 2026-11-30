@@ -25,8 +25,7 @@ export function journal(artRoot, text, actions, progression) {
   };
   let current;
   let player;
-  let objective;
-  let destination;
+
   const paragraph = (value) =>
     Object.assign(document.createElement("p"), { textContent: value });
   const button = (label, action) =>
@@ -112,7 +111,7 @@ export function journal(artRoot, text, actions, progression) {
     if (section === "quests") {
       content.append(
         paragraph(text("First Light", "แสงแรก")),
-        paragraph(objective),
+        paragraph($("quest-objective").textContent),
       );
       return;
     }
@@ -153,48 +152,13 @@ export function journal(artRoot, text, actions, progression) {
       render(section);
       if (!dialog.open) dialog.showModal();
     },
-    update(local, state) {
+    update(local) {
       const changed = player?.zone !== local.zone;
-      const { id, zone, job, x, y, defeats } = local;
-      player = { id, zone, job, x, y, defeats };
+      const { id, zone, job, x, y } = local;
+      player = { id, zone, job, x, y };
       progression.character(job);
-      const stageKey = `last-lantern.first-light.${player.id}`;
-      const remembered = Number(sessionStorage.getItem(stageKey)) || 0;
-      const post = state.woodland?.get(`${player.zone}:post`);
-      const observed = player.zone
-        ? post?.until > Date.now()
-          ? player.defeats
-            ? 3
-            : 2
-          : 1
-        : 0;
-      const stage = Math.max(remembered, observed);
-      if (stage > remembered) sessionStorage.setItem(stageKey, stage);
-      objective = [
-        text("Take the south road into Whisperwood.", "ใช้ทางใต้ไปป่ากระซิบ"),
-        text(
-          "Find and light a lantern post using 5 oil.",
-          "จุดเสาโคมโดยใช้น้ำมัน 5",
-        ),
-        text("Defeat a Whisperwood monster.", "กำจัดมอนสเตอร์ในป่ากระซิบ"),
-        text("Whisperwood is lit. First Light complete.", "จุดแสงแรกสำเร็จ"),
-      ][stage];
-      $("quest-objective").textContent = objective;
       if (changed && dialog.open && ["map", "quests"].includes(current))
         render(current);
-      const map = WHISPERWOOD[player.zone - 1];
-      destination =
-        stage < 3
-          ? map
-            ? stage === 2
-              ? map.eventPoint
-              : map.post
-            : WOOD_GATE
-          : undefined;
-      return destination;
-    },
-    objective() {
-      return destination;
     },
   };
 }

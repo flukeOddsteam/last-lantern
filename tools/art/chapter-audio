@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Synthesize original seamless music loops and gameplay cues using sine partials."""
+from array import array
+from math import exp, pi, sin, tanh
+from pathlib import Path
+from random import Random
+from subprocess import run
+from tempfile import TemporaryDirectory
+import wave
+
+RATE = 22050
+OUTPUT = Path(__file__).resolve().parents[2] / 'public/audio'
+OUTPUT.mkdir(parents=True, exist_ok=True)
+MUSIC = {
+    'hearthhold-day': (60, 0.53, [(0,4,7), (5,9,12), (2,5,9), (7,11,14)], [0,7,12,4,9,7,2,7]),
+    'hearthhold-night': (53, 0.70, [(0,3,7), (8,12,15), (5,8,12), (7,10,14)], [0,7,12,3,8,3,10,7]),
+    'whisperwood-day': (57, 0.59, [(0,3,7), (3,7,10), (5,8,12), (7,10,14)], [0,7,5,12,10,5,3,7]),
+    'whisperwood-night': (48, 0.78, [(0,3,7), (1,5,8), (8,12,15), (7,10,14)], [0,12,7,3,13,8,5,7]),
+}
+CUES = {
+    'ui': [(0, .13, 79, .27)], 'hit': [(0, .14, 43, .5), (.02, .10, 52, .18)],
+    'cast': [(0, .16, 62, .22), (.08, .22, 76, .27)],
+    'dodge': [(0, .12, 51, .34), (.04, .10, 60, .12)],
+    'loot': [(0, .22, 72, .27), (.10, .29, 79, .22)],
+    'level-up': [(0, .45, 60, .30), (.14, .43, 64, .24), (.28, .45, 67, .21), (.42, .60, 72, .27)],
+    'lantern': [(0, .32, 57, .25), (.12, .32, 62, .21), (.24, .48, 69, .26)],
+    'step': [(0, .10, 35, .19)],
+}
+
+def tone(track, start, duration, note, volume, voice, noise=False):
+    frequency = 440 * 2 ** ((note - 69) / 12)
+    offset = round(start * RATE)
+    random = Random(note)
+    for tick in range(round(duration * RATE)):
+        time = tick / RATE
+        angle = 2*pi * frequency * time
+        if voice == 'pad':
+            envelope = sin(pi * time/duration)**2
+            sound = sin(angle) + .16*sin(angle*2.01)
+        else:
+            envelope = min(1, time/.012, (duration-time)/.06) * exp(-4*time/duration)
+            sound = sin(angle) + .30*sin(angle*2.003) + .11*sin(angle*3.01)
+        if noise:
+            sound += random.uniform(-1, 1)*.9
+        track[(offset+tick) % len(track)] += sound * envelope * volume
+
+def save(name, track, tmp):
+    wave_path = Path(tmp) / 'mix.wav'
+    samples = array('h', (int(30000*tanh(value)) for value in track))
+    with wave.open(str(wave_path), 'wb') as output:
+        output.setparams((1, 2, RATE, 0, 'NONE', 'not compressed'))
+        output.writeframes(samples.tobytes())
+    run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(wave_path),
+         '-c:a', 'libvorbis', '-q:a', '4', str(OUTPUT / f'{name}.ogg')], check=True)
+
+with TemporaryDirectory() as tmp:
+    for name, (root, beat, chords, tune) in MUSIC.items():
+        track = [0.] * round(32 * beat * RATE)
+        for bar in range(8):
+            chord = chords[bar % 4]
+            start = bar*4*beat
+            tone(track, start-.25*beat, 4.5*beat, root+chord[0]-12, .17, 'pad')
+            for index, degree in enumerate(chord):
+                tone(track, start+index*.25*beat, 4*beat, root+degree, .08, 'pad')
+            for beat_index in range(4):
+                note = root+tune[(bar*3+beat_index)%len(tune)] + (12 if bar % 3 == 1 else 0)
+                tone(track, start+beat_index*beat+.14*beat, 1.55*beat, note, .17, 'pluck')
+                tone(track, start+(beat_index+.44)*beat, 1.4*beat, note, .042, 'pluck')
+        save(name, track, tmp)
+    for name, notes in CUES.items():
+        track = [0.] * round((max(start+length for start,length,_,_ in notes)+.03)*RATE)
+        for start,length,note,volume in notes:
+            tone(track, start, length, note, volume, 'pluck', name in ('hit','step','dodge'))
+        save(name, track, tmp)

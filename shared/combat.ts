@@ -11,6 +11,7 @@ export const TRAINING = {
   name: "Training dummy",
   x: 1110,
   y: 828,
+  radius: 25,
 };
 export const FACING_VECTOR = {
   down: [0, 1],

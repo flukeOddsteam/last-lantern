@@ -1,0 +1,27 @@
+{
+  "openingSeconds": 30,
+  "wake": { "x": 965, "y": 838 },
+  "practice": { "x": 1032, "y": 828 },
+  "board": { "x": 579, "y": 712 },
+  "lantern": { "x": 832, "y": 650 },
+  "oilRequired": 5,
+  "trainingXp": 150,
+  "suppliesXp": 429,
+  "lightingXp": 860,
+  "donationXp": 1455,
+  "fundBase": 5000,
+  "maxLanternLevel": 10,
+  "daily": [
+    { "count": 3, "xp": 90, "gold": 12 },
+    { "count": 4, "xp": 120, "gold": 16 },
+    { "count": 5, "xp": 150, "gold": 20 }
+  ],
+  "pacing": {
+    "trainingSeconds": 100,
+    "supplySeconds": 160,
+    "lightingSeconds": 100,
+    "donationSeconds": 165,
+    "killsPerMinute": 5,
+    "nightFraction": 0.35
+  }
+}

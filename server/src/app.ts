@@ -10,18 +10,13 @@ import { accountAuth } from "./auth.js";
 
 export function createApp(
   db: PrismaClient,
-  options: Parameters<typeof accountAuth> extends [
-    unknown,
-    infer Secret,
-    infer Mail,
-  ]
-    ? {
-        secret: Secret;
-        mail: Mail;
-        origin: string;
-        moderators?: ReadonlySet<string>;
-      }
-    : never,
+  options: {
+    secret: Parameters<typeof accountAuth>[1];
+    mail: Parameters<typeof accountAuth>[2];
+    origin: string;
+    moderators?: ReadonlySet<string>;
+    authRateLimit?: number;
+  },
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -40,7 +35,12 @@ export function createApp(
     next();
   });
   app.use(express.json({ limit: "8kb" }));
-  const auth = accountAuth(db, options.secret, options.mail);
+  const auth = accountAuth(
+    db,
+    options.secret,
+    options.mail,
+    options.authRateLimit,
+  );
   app.use("/api/auth", auth.router);
   app.use("/api/characters", characterRoutes(db, auth.authenticate));
   app.use(

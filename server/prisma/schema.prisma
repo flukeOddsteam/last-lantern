@@ -111,3 +111,8 @@ model Setting {
   account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
   data      Json
 }
+
+model LanternFund {
+  id Int @id
+  oil Int @default(0)
+}

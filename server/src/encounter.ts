@@ -115,6 +115,7 @@ export class PracticeEncounter {
       respawn(member: Fighter): void;
       died?(member: Fighter): void;
       defeated?(member: Fighter, target: Dummy): void;
+      practice?(member: Fighter, mark: number): void;
     },
   ) {}
 
@@ -144,9 +145,8 @@ export class PracticeEncounter {
   }
   refresh(member: Fighter) {
     const stats = statsFor(member);
-    if (member.hp)
-      member.hp = Math.max(1, stats.hp - (member.maxHp - member.hp));
-    member.mana = Math.max(0, stats.mana - (member.maxMana - member.mana));
+    if (member.hp) member.hp = Math.min(member.hp, stats.hp);
+    member.mana = Math.min(member.mana, stats.mana);
     member.maxHp = stats.hp;
     member.maxMana = stats.mana;
   }
@@ -154,10 +154,8 @@ export class PracticeEncounter {
   inherit(member: Fighter, prior: Fighter, encounter: PracticeEncounter) {
     const previous = encounter.controls.get(prior.session);
     if (previous) this.controls.set(member.session, previous);
-    member.hp = prior.hp
-      ? Math.max(1, member.maxHp - (prior.maxHp - prior.hp))
-      : 0;
-    member.mana = Math.max(0, member.maxMana - (prior.maxMana - prior.mana));
+    member.hp = Math.min(prior.hp, member.maxHp);
+    member.mana = Math.min(prior.mana, member.maxMana);
     member.stamina = prior.stamina;
     member.protectedUntil = prior.protectedUntil ?? 0;
     member.pose = prior.pose;
@@ -249,6 +247,8 @@ export class PracticeEncounter {
         target: dummy.id ?? TRAINING.id,
       },
     );
+    if (!member.zone && !skill && element !== "burn")
+      this.field?.practice?.(member, 1);
     if (!dummy.hp) {
       if (member.zone) this.field?.defeated?.(member, dummy);
       else this.resetAt = now + 2500;
@@ -287,6 +287,8 @@ export class PracticeEncounter {
       state.globalAt = now + 250;
       this.pose(member, state, "dodge", now, dodgeMs);
       this.fx(member, "dust");
+      if (!member.zone && toDummy(member, this.dummy) <= ART.tile * 4)
+        this.field?.practice?.(member, 2);
       this.dash(member, ART.tile * 1.1);
       return;
     }
@@ -353,6 +355,8 @@ export class PracticeEncounter {
       360 / speed,
     );
 
+    if (!zone && dummy && toDummy(member, dummy) <= ART.tile * 4 && action <= 2)
+      this.field?.practice?.(member, action === 1 ? 4 : 8);
     const origin = { x: member.x, y: member.y };
     this.fx(member, skill.element, origin.x, origin.y - 36, {
       skill: skill.id,

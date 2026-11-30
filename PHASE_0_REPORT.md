@@ -50,3 +50,7 @@ Whisperwood’s nine actor designs now have generated frame-by-frame move-sets. 
 ## Phase 2 item art
 
 [Progression item icon sheet](docs/art/progression-items.png) · [32 px runtime icons](public/art/items/)
+
+## Chapter 1 art
+
+[Opening storyboard](docs/art/chapter/opening-board.webp) · [Ember key frames](docs/art/chapter/ember-keyframes.png) · [Runtime sheet](docs/art/chapter/ember.png) · [Float clip](docs/art/previews/ember-float.gif) · [Talk clip](docs/art/previews/ember-talk.gif)

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,8 +17,11 @@
   </header>
   <main>
     <section id="entry" class="panel">
+      <label class="entry-language"><span data-th="ภาษา">Language</span>
+        <select id="entry-language" aria-label="Language"><option value="th">ไทย</option><option value="en">English</option></select>
+      </label>
       <div class="title-art">
-        <h1>Last Lantern</h1>
+        <h1 data-th="โคมสุดท้าย">Last Lantern</h1>
         <p data-th="แสงสุดท้ายแห่งเฮิร์ทโฮลด์">The last light of Hearthhold</p>
       </div>
       <h2 data-th="เข้าสู่เฮิร์ทโฮลด์">Enter Hearthhold</h2>
@@ -69,6 +72,7 @@
         <label><span data-th="แสง">Lighting</span> <select name="lighting"><option value="full" data-th="เต็มรูปแบบ">Full</option><option value="low" data-th="ประหยัด">Low</option></select></label>
         <label><span data-th="ปุ่มควบคุม">Movement keys</span> <select name="movement"><option value="both">WASD and arrows</option><option value="wasd">WASD</option><option value="arrows" data-th="ปุ่มลูกศร">Arrows</option><option value="custom" data-th="กำหนดเอง">Custom</option></select></label>
         <fieldset id="keybindings" hidden><legend data-th="ปุ่มเดิน">Movement bindings</legend></fieldset>
+        <label><span data-th="เพลงประกอบ">Music</span><input type="checkbox" name="music" checked></label>
         <label><span data-th="ระดับเสียง">Volume</span><input type="range" min="0" max="100" name="volume"></label>
         <label class="toggle"><input type="checkbox" name="effects"> <span data-th="เสียงระฆังในเกม">World chimes</span></label>
         <button data-th="บันทึก">Save</button>
@@ -90,6 +94,27 @@
     </dialog>
     <section id="world-panel" hidden>
       <div id="game" aria-label="Hearthhold game view"></div>
+      <div id="quest-arrow" aria-hidden="true" hidden><span>▲</span></div>
+      <div id="ember-bubble" role="status" hidden><strong data-th="เอมเบอร์">Ember</strong><span id="ember-line"></span></div>
+      <dialog id="opening-dialog" aria-labelledby="opening-title">
+        <img id="opening-art" alt="">
+        <div class="opening-story">
+          <h2 id="opening-title" data-th="บทที่ 1 · แสงแรก">Chapter 1 · First Light</h2>
+          <p id="opening-caption" aria-live="polite"></p>
+          <div class="opening-actions">
+            <button id="opening-skip-training" type="button" data-th="ข้ามการฝึก" hidden>Skip training</button>
+            <button id="opening-skip" type="button" data-th="ข้ามบทนำ">Skip opening</button>
+          </div>
+        </div>
+      </dialog>
+      <dialog id="chapter-dialog" class="hud-frame" aria-labelledby="chapter-title">
+        <h2 id="chapter-title"></h2><p id="chapter-description"></p>
+        <output id="chapter-count"></output>
+        <div class="chapter-actions">
+          <button id="chapter-action" type="button"></button>
+          <button type="button" data-close="chapter-dialog" data-th="ปิด">Close</button>
+        </div>
+      </dialog>
       <aside class="hero-frame hud-frame" aria-label="Character">
         <div class="portrait-ring"><canvas id="hud-portrait" width="64" height="64" aria-hidden="true"></canvas><output id="hero-level"></output></div>
         <div class="hero-stats">
@@ -112,7 +137,7 @@
       <aside id="quest-tracker" class="hud-frame">
         <button type="button" id="quest-toggle" data-icon="quest" aria-label="Toggle quest tracker" aria-expanded="true" aria-controls="quest-panel"><span data-th="ภารกิจ">Quest tracker</span><span aria-hidden="true">⌄</span></button>
         <div id="quest-panel" class="hud-panel">
-          <div id="quest-content"><strong data-th="แสงแรก">First Light</strong><p id="quest-objective"></p></div>
+          <div id="quest-content"><strong data-th="แสงแรก">First Light</strong><p id="quest-objective"></p><ul id="quest-drills"></ul><button id="tutorial-skip" type="button" data-th="ข้ามการฝึก" hidden>Skip training</button></div>
           <div class="quick-tools">
             <button type="button" data-icon="pin" id="quest-guide" aria-label="Guide to objective"></button>
             <button type="button" data-icon="camera" id="reset-camera" aria-label="Reset camera"></button>
