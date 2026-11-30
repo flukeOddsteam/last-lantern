@@ -1,0 +1,185 @@
+{
+  "tileSize": 64,
+  "maps": [
+    {
+      "id": "1-1",
+      "name": "Lantern Gate Path",
+      "nameTh": "ทางประตูโคม",
+      "levels": [1, 2],
+      "size": [60, 45],
+      "landmark": "gate",
+      "monsters": ["moss-slime", "twig-sprite"],
+      "gather": ["oak", "herb"],
+      "event": "moth-swarm"
+    },
+    {
+      "id": "1-2",
+      "name": "Mossy Clearing",
+      "nameTh": "ลานมอส",
+      "levels": [2, 3],
+      "size": [90, 65],
+      "landmark": "pond",
+      "monsters": ["moss-slime", "burrow-rabbit"],
+      "gather": ["oak", "herb"],
+      "event": "lost-caravan"
+    },
+    {
+      "id": "1-3",
+      "name": "Firefly Creek",
+      "nameTh": "ลำธารหิ่งห้อย",
+      "levels": [3, 4],
+      "size": [90, 65],
+      "landmark": "creek",
+      "monsters": ["burrow-rabbit", "creek-toad"],
+      "gather": ["reed"],
+      "event": "moth-swarm"
+    },
+    {
+      "id": "1-4",
+      "name": "Old Hunter's Camp",
+      "nameTh": "แคมป์นายพรานเก่า",
+      "levels": [4, 5],
+      "size": [90, 65],
+      "landmark": "camp",
+      "monsters": ["twig-sprite", "thornback-boar"],
+      "gather": ["oak", "herb"],
+      "event": "shade-rift"
+    },
+    {
+      "id": "1-5",
+      "name": "Mushroom Hollow",
+      "nameTh": "โพรงเห็ด",
+      "levels": [5, 6],
+      "size": [90, 65],
+      "landmark": "mushrooms",
+      "monsters": ["spore-cap", "creek-toad"],
+      "gather": ["glowcap", "herb"],
+      "event": "ghost-market"
+    },
+    {
+      "id": "1-6",
+      "name": "Thornbramble Maze",
+      "nameTh": "เขาวงกตหนาม",
+      "levels": [6, 8],
+      "size": [120, 90],
+      "landmark": "maze",
+      "monsters": ["thornback-boar", "spore-cap"],
+      "gather": ["berry-bush", "oak"],
+      "event": "shade-rift"
+    },
+    {
+      "id": "1-7",
+      "name": "Whispering Grove",
+      "nameTh": "ป่าเสียงกระซิบ",
+      "levels": [7, 9],
+      "size": [120, 90],
+      "landmark": "grove",
+      "monsters": ["treeling", "twig-sprite"],
+      "gather": ["elderwood", "herb"],
+      "event": "unlit-ritual"
+    },
+    {
+      "id": "1-8",
+      "name": "Wolfden Ridge",
+      "nameTh": "สันเขาถ้ำหมาป่า",
+      "levels": [8, 10],
+      "size": [90, 65],
+      "landmark": "ridge",
+      "monsters": ["gloam-wolf", "thornback-boar"],
+      "gather": [],
+      "event": "shade-rift"
+    },
+    {
+      "id": "1-9",
+      "name": "Rootheart Path",
+      "nameTh": "ทางสู่รากหัวใจ",
+      "levels": [9, 11],
+      "size": [90, 65],
+      "landmark": "rootheart",
+      "monsters": ["treeling", "gloam-wolf"],
+      "gather": ["elderwood", "glowcap"],
+      "event": "lost-caravan"
+    },
+    {
+      "id": "1-10",
+      "name": "Elder Stump",
+      "nameTh": "ตอไม้ผู้เฒ่า",
+      "levels": [10, 12],
+      "size": [120, 90],
+      "landmark": "arena",
+      "monsters": ["gloam-wolf", "treeling"],
+      "gather": ["elderwood"],
+      "event": "grandmother-bark"
+    }
+  ],
+  "monsters": {
+    "moss-slime": {
+      "name": "Moss Slime",
+      "nameTh": "สไลม์มอส",
+      "ai": "passive",
+      "attacks": ["bounce"],
+      "frame": 64
+    },
+    "twig-sprite": {
+      "name": "Twig Sprite",
+      "nameTh": "ภูตกิ่งไม้",
+      "ai": "aggro",
+      "attacks": ["acorn"],
+      "frame": 64
+    },
+    "burrow-rabbit": {
+      "name": "Burrow Rabbit",
+      "nameTh": "กระต่ายโพรง",
+      "ai": "ambusher",
+      "attacks": ["headbutt"],
+      "frame": 64
+    },
+    "creek-toad": {
+      "name": "Creek Toad",
+      "nameTh": "คางคกลำธาร",
+      "ai": "aggro",
+      "attacks": ["tongue-pull", "leap"],
+      "frame": 96
+    },
+    "thornback-boar": {
+      "name": "Thornback Boar",
+      "nameTh": "หมูป่าหลังหนาม",
+      "ai": "charger",
+      "attacks": ["charge"],
+      "frame": 96
+    },
+    "spore-cap": {
+      "name": "Spore Cap",
+      "nameTh": "เห็ดสปอร์",
+      "ai": "caster",
+      "attacks": ["poison-cloud"],
+      "frame": 64
+    },
+    "treeling": {
+      "name": "Treeling",
+      "nameTh": "ต้นไม้น้อย",
+      "ai": "ambusher",
+      "attacks": ["root-spikes"],
+      "frame": 96
+    },
+    "gloam-wolf": {
+      "name": "Gloam Wolf",
+      "nameTh": "หมาป่าสนธยา",
+      "ai": "pack",
+      "attacks": ["bite", "howl"],
+      "frame": 96
+    },
+    "grandmother-bark": {
+      "name": "Grandmother Bark",
+      "nameTh": "ยายเปลือกไม้",
+      "ai": "field-boss",
+      "attacks": [
+        "root-line",
+        "summon-treelings",
+        "fruit-bombs",
+        "branch-sweep"
+      ],
+      "frame": 256
+    }
+  }
+}
