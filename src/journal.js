@@ -11,15 +11,16 @@ import fx from "../shared/data/combat-fx.json";
 
 const $ = (id) => document.getElementById(id);
 
-export function journal(artRoot, text, actions) {
+export function journal(artRoot, text, actions, progression) {
   const dialog = $("journal-dialog");
   const content = $("journal-content");
   const entries = {
-    map: ["Map", "แผนที่"],
-    quests: ["Quests", "ภารกิจ"],
     bag: ["Bag", "กระเป๋า"],
     equipment: ["Equipment", "อุปกรณ์"],
+    stats: ["Stats", "ค่าสถานะ"],
     skills: ["Skills", "ทักษะ"],
+    quests: ["Quests", "ภารกิจ"],
+    map: ["Map", "แผนที่"],
     emotes: ["Emotes", "ท่าทาง"],
   };
   let current;
@@ -105,6 +106,8 @@ export function journal(artRoot, text, actions) {
       }),
     );
     content.replaceChildren();
+    progression.renderJournal(section);
+    if (["bag", "equipment", "stats"].includes(section)) return;
     if (section === "map") return map();
     if (section === "quests") {
       content.append(
@@ -115,24 +118,6 @@ export function journal(artRoot, text, actions) {
     }
     const grid = document.createElement("div");
     grid.className = "journal-grid";
-    if (section === "bag")
-      grid.append(
-        tile(
-          `${text("Healing potion", "ยารักษา")} ×${player?.potions ?? 0}`,
-          "potion",
-          text("Restores 40% of maximum HP in combat.", "ฟื้นพลังชีวิต 40%"),
-          () => actions.potion(),
-        ),
-      );
-    if (section === "equipment")
-      grid.append(
-        tile(
-          player?.job ?? "",
-          "shield",
-          text("Starter class equipment", "อุปกรณ์เริ่มต้น"),
-          () => render("skills"),
-        ),
-      );
     if (section === "skills")
       for (const skill of SKILLS[player?.job] ?? []) {
         const entry = tile(
@@ -169,10 +154,10 @@ export function journal(artRoot, text, actions) {
       if (!dialog.open) dialog.showModal();
     },
     update(local, state) {
-      const changed =
-        player?.potions !== local.potions || player?.zone !== local.zone;
-      const { id, zone, potions, job, x, y, defeats } = local;
-      player = { id, zone, potions, job, x, y, defeats };
+      const changed = player?.zone !== local.zone;
+      const { id, zone, job, x, y, defeats } = local;
+      player = { id, zone, job, x, y, defeats };
+      progression.character(job);
       const stageKey = `last-lantern.first-light.${player.id}`;
       const remembered = Number(sessionStorage.getItem(stageKey)) || 0;
       const post = state.woodland?.get(`${player.zone}:post`);
@@ -195,7 +180,8 @@ export function journal(artRoot, text, actions) {
         text("Whisperwood is lit. First Light complete.", "จุดแสงแรกสำเร็จ"),
       ][stage];
       $("quest-objective").textContent = objective;
-      if (changed && dialog.open) render(current);
+      if (changed && dialog.open && ["map", "quests"].includes(current))
+        render(current);
       const map = WHISPERWOOD[player.zone - 1];
       destination =
         stage < 3

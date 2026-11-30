@@ -254,6 +254,7 @@ export function openWoodland(scene, room, zone) {
       floor.update(camera);
       emissives.length = 0;
       const seen = new Set();
+      const local = room.state.players?.get(room.sessionId);
       const add = (id, item, kind) => {
         if (
           item.zone !== zone ||
@@ -321,6 +322,14 @@ export function openWoodland(scene, room, zone) {
                 )
               : undefined;
           view = { sprite, name, shadow, pose: "", at: time };
+          if (id.includes(":node-"))
+            sprite
+              .on("pointerover", () => {
+                view.hovered = true;
+              })
+              .on("pointerout", () => {
+                view.hovered = false;
+              });
           live.set(id, view);
         }
         const { sprite, name, shadow } = view;
@@ -341,7 +350,10 @@ export function openWoodland(scene, room, zone) {
                 ? `${readable(item.kind)} · ${item.progress}/4`
                 : readable(item.kind);
           if (name.text !== label) name.setText(label);
-          name.setVisible(item.available);
+          const node = id.includes(":node-");
+          const near =
+            local && Math.hypot(local.x - item.x, local.y - item.y) <= 140;
+          name.setVisible(item.available && (!node || view.hovered || near));
           sprite.setAlpha(item.available ? 1 : 0.22);
           return;
         }

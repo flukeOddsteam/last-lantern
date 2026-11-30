@@ -6,6 +6,18 @@ import fx from "../shared/data/combat-fx.json";
 const skills = new Map(fx.rows.map((id, row) => [id, row]));
 const stages = ["cast", "area", "impact"];
 const passes = ["area", "cast", "projectile", "impact"];
+const lootColors = {
+  common: "#eab88c",
+  rare: "#8bdbff",
+  epic: "#dfacff",
+  legendary: "#ffd080",
+};
+const progressionFx = {
+  "level-up": 1550,
+  "item-loot": 1000,
+  protected: 3000,
+  evade: 570,
+};
 
 export function loadCombatFx(scene, artRoot) {
   for (const stage of stages)
@@ -167,6 +179,77 @@ export function combatFxLayer(parent, scene) {
     ctx.restore();
   }
 
+  function drawProgression(event, progress, spriteFor) {
+    const sprite =
+      (event.kind === "level-up" || event.kind === "protected") &&
+      spriteFor(event.owner);
+    const x = sprite?.x ?? event.x,
+      y = sprite?.y ?? event.y;
+    const loot = event.kind === "item-loot";
+    const color = loot
+      ? (lootColors[event.rarity] ?? lootColors.common)
+      : "#ffce7a";
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = 1 - progress;
+    ctx.fillStyle = ctx.strokeStyle = color;
+    if (event.kind === "evade") {
+      ctx.font = "700 17px Georgia";
+      ctx.textAlign = "center";
+      ctx.fillText("Evade", 0, -progress * 24);
+      ctx.restore();
+      return;
+    }
+    const protectedAura = event.kind === "protected";
+    const radius = loot ? 29 : protectedAura ? 42 : 42 + progress * 95;
+    ctx.lineWidth = protectedAura ? 2 : 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, radius, radius * 0.53, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    if (event.kind === "level-up") {
+      const height = 80 + 160 * Math.sin(Math.PI * progress);
+      const pillar = ctx.createLinearGradient(0, -height, 0, 0);
+      pillar.addColorStop(0, "#ffe7ab00");
+      pillar.addColorStop(0.75, "#ffc66a4f");
+      pillar.addColorStop(1, "#ffe68bc5");
+      ctx.fillStyle = pillar;
+      ctx.beginPath();
+      ctx.moveTo(-49, -height);
+      ctx.lineTo(49, -height);
+      ctx.lineTo(27, 0);
+      ctx.lineTo(-27, 0);
+      ctx.fill();
+    }
+    for (let i = 0; i < (loot ? 8 : protectedAura ? 8 : 24); i++) {
+      const theta = i * 2.399;
+      const distance = (loot ? 13 : 26) + progress * (loot ? 48 : 64);
+      const px = Math.cos(theta) * (protectedAura ? radius : distance);
+      const py =
+        Math.sin(theta) * (protectedAura ? 26 : distance * 0.46) -
+        (loot ? 70 : protectedAura ? 38 : 146) *
+          Math.sin(progress * Math.PI * 0.82);
+      const size = i % 3 === 0 ? 5 : 2;
+      ctx.fillStyle = i % 2 ? color : "#fff2c8";
+      ctx.fillRect(px - size, py, 2 * size, 2);
+      ctx.fillRect(px, py - size, 2, 2 * size);
+    }
+    if (loot) {
+      const lift = -25 - 64 * Math.sin(progress * Math.PI * 0.75);
+      ctx.strokeStyle = "#fff2c8";
+      ctx.lineWidth = 2;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, lift - 12);
+      ctx.lineTo(10, lift);
+      ctx.lineTo(0, lift + 12);
+      ctx.lineTo(-10, lift);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   return {
     add(event) {
       if (event.kind === "defeated" || event.kind === "loot") return;
@@ -189,6 +272,7 @@ export function combatFxLayer(parent, scene) {
         start: performance.now(),
         duration:
           event.duration ??
+          progressionFx[event.kind] ??
           (stage === "cast" ? 250 : stage === "impact" ? 360 : 460),
       });
     },
@@ -224,7 +308,8 @@ export function combatFxLayer(parent, scene) {
           if (
             event.stage !== pass ||
             elapsed >= event.duration ||
-            event.kind === "telegraph"
+            event.kind === "telegraph" ||
+            progressionFx[event.kind]
           )
             continue;
           const progress = elapsed / event.duration;
@@ -288,6 +373,13 @@ export function combatFxLayer(parent, scene) {
         bitmapAmount(ctx, event, px, py);
         ctx.globalAlpha = 1;
       }
+      for (const event of events)
+        if (progressionFx[event.kind])
+          drawProgression(
+            event,
+            (now - event.start) / event.duration,
+            spriteFor,
+          );
       for (const event of events)
         if (event.kind === "telegraph")
           telegraph(event, x, y, now - event.start);

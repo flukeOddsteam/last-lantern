@@ -2,6 +2,22 @@ import { Room, ServerError, type Client } from "@colyseus/core";
 import { Encoder, MapSchema, Schema, defineTypes } from "@colyseus/schema";
 import {
   BALANCE,
+  EQUIPMENT_SLOTS,
+  STAT_KEYS,
+  TOWNSFOLK,
+  autoAllocate,
+  deathXpLoss,
+  equipmentStats,
+  gainXp,
+  isVendor,
+  itemFor,
+  killXp,
+  rollDrops,
+  statPoints,
+  xpNeeded,
+  type Allocation,
+  type GearStats,
+  type Vendor,
   WHISPERWOOD,
   daylight,
   forestWalkable,
@@ -18,6 +34,8 @@ import { worldClock } from "./clock.js";
 import { Monster, Whisperwood, WoodlandObject } from "./whisperwood.js";
 import { PracticeEncounter } from "./encounter.js";
 import { filterChat } from "./profanity.js";
+import { buy, equip, insert, sell, take, unequip } from "./inventory.js";
+import { changeProgress, progressFor, type Progress } from "./progression.js";
 import { directionFor, positionStep } from "./movement.js";
 
 // The initial snapshot includes static objects and spawns for all ten fields.
@@ -29,6 +47,11 @@ class Player extends Schema {
   race = "";
   job: Job = "Lanternguard";
   level = 1;
+  experience = 0;
+  allocated: Allocation = {};
+  gear: GearStats = {};
+  checkpoint = 0;
+  protectedUntil = 0;
   zone = 0;
   oil = 0;
   potions = 0;
@@ -58,9 +81,11 @@ defineTypes(Player, {
   race: "string",
   job: "string",
   level: "uint16",
+  experience: "uint32",
+  protectedUntil: "float64",
   zone: "uint8",
   oil: "uint16",
-  potions: "uint8",
+  potions: "uint16",
   defeats: "uint16",
   targetId: "string",
   session: "string",
@@ -123,6 +148,7 @@ type Connection = {
 };
 type Input = { dx: number; dy: number; at: number };
 const current = new Map<string, Connection>();
+const savingProgress = new Map<string, Promise<void>>();
 
 export const worldPlayers = {
   list() {
@@ -160,6 +186,49 @@ const combatAction = z.union([
   z.literal("dodge"),
   z.number().int().min(1).max(6),
 ]);
+const slot = z
+  .number()
+  .int()
+  .min(0)
+  .max(BALANCE.progression.bagSlots - 1);
+const itemId = z.string().max(40);
+const vendorId = z
+  .string()
+  .refine(isVendor, "Unknown shop") as z.ZodType<Vendor>;
+const progressAction = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("read") }),
+  z.object({ kind: z.literal("shop"), vendor: vendorId }),
+  z.object({ kind: z.literal("buy"), vendor: vendorId, itemId }),
+  z.object({ kind: z.literal("sell"), vendor: vendorId, slot, itemId }),
+  z.object({ kind: z.literal("equip"), slot, itemId }),
+  z.object({
+    kind: z.literal("unequip"),
+    slot: z.enum(EQUIPMENT_SLOTS),
+    itemId,
+  }),
+  z.object({ kind: z.literal("use"), slot, itemId }),
+  z.object({ kind: z.literal("allocate"), stat: z.enum(STAT_KEYS) }),
+  z.object({ kind: z.literal("auto"), enabled: z.boolean() }),
+]);
+type ProgressAction = z.infer<typeof progressAction>;
+
+function potionCount(progress: Progress) {
+  return progress.bag.reduce(
+    (total, entry) =>
+      total + (entry.itemId === "healing-potion" ? entry.quantity : 0),
+    0,
+  );
+}
+
+function nearVendor(player: Player, vendor: Vendor) {
+  const npc = TOWNSFOLK.find(([id]) => id === vendor);
+  return (
+    player.zone === 0 &&
+    npc &&
+    Math.hypot(player.x - npc[2], player.y - npc[3]) <= 150
+  );
+}
+
 const reservation = z.object({ characterId: z.string().min(1).max(50) });
 
 export class Hearthhold extends Room<{ state: HubState }> {
@@ -167,7 +236,8 @@ export class Hearthhold extends Room<{ state: HubState }> {
   state = new HubState();
   private options!: Options;
   private forest!: Whisperwood;
-  private usingPotion = new Set<string>();
+  private activeCommands = new Set<string>();
+  private progress = new Map<string, Progress>();
   private lastInteraction = new Map<string, number>();
   private encounter!: PracticeEncounter;
   private inputs = new Map<string, Input>();
@@ -206,7 +276,25 @@ export class Hearthhold extends Room<{ state: HubState }> {
       {
         target: (player) => this.forest.target(player),
         walkable: forestWalkable,
-        respawn: (player) => this.forest.respawn(player),
+        respawn: (member) => {
+          this.forest.respawn(member);
+          const player = this.state.players.get(member.session);
+          if (player) void this.queue(player, () => this.save(player));
+        },
+        defeated: (member, target) => {
+          const player = this.state.players.get(member.session);
+          if (player && target instanceof Monster) {
+            this.forest.rewardOil(player, target);
+            this.reward(player, target);
+          }
+        },
+        died: (member) => {
+          const player = this.state.players.get(member.session);
+          if (player) {
+            this.inputs.delete(player.session);
+            this.deathPenalty(player);
+          }
+        },
       },
     );
     this.onMessage("field", (client, payload: unknown) => {
@@ -226,6 +314,8 @@ export class Hearthhold extends Room<{ state: HubState }> {
       const now = Date.now();
       if (now - (this.lastInteraction.get(client.sessionId) ?? 0) < 350) return;
       this.lastInteraction.set(client.sessionId, now);
+      const checkpoint = player.checkpoint;
+      const oil = player.oil;
       const openPost = () => {
         const menu = this.forest.postMenu(player);
         if (menu) client.send("lantern-post", menu);
@@ -245,6 +335,10 @@ export class Hearthhold extends Room<{ state: HubState }> {
           : "That lantern post is unavailable.";
       }
       if (message) client.send("notice", message);
+      if (checkpoint !== player.checkpoint || oil !== player.oil)
+        void this.save(player).catch((error: unknown) =>
+          this.reportError(error),
+        );
       player.pose = "idle";
       this.inputs.delete(client.sessionId);
     });
@@ -256,10 +350,23 @@ export class Hearthhold extends Room<{ state: HubState }> {
     });
     this.onMessage("potion", (client) => {
       const player = this.state.players.get(client.sessionId);
-      if (player?.online)
-        void this.potion(player).catch((error: unknown) =>
-          this.reportError(error),
-        );
+      const entry =
+        player &&
+        this.progress
+          .get(player.id)
+          ?.bag.find((item) => item.itemId === "healing-potion");
+      if (player && entry && player.hp < player.maxHp)
+        this.command(client, player, {
+          kind: "use",
+          slot: entry.slot,
+          itemId: entry.itemId,
+        });
+    });
+    this.onMessage("progress", (client, payload: unknown) => {
+      const action = progressAction.safeParse(payload);
+      const player = this.state.players.get(client.sessionId);
+      if (action.success && player?.online)
+        this.command(client, player, action.data);
     });
     this.state.cycle = worldClock.read();
     this.clock.setInterval(() => {
@@ -312,28 +419,18 @@ export class Hearthhold extends Room<{ state: HubState }> {
       where: { id: characterId, accountId: account.id },
     });
     if (!saved) throw new ServerError(403, "Character not available");
-    const potion = await this.options.db.inventory.upsert({
-      where: { characterId_slot: { characterId: saved.id, slot: 0 } },
-      create: {
-        characterId: saved.id,
-        slot: 0,
-        itemId: "healing-potion",
-        quantity: 3,
-      },
-      update: {},
-    });
-    return {
-      ...saved,
-      potions: potion.itemId === "healing-potion" ? potion.quantity : 0,
-    };
+    await savingProgress.get(saved.id);
+    return progressFor(this.options.db, saved.id);
   }
 
   onJoin(
     client: Client,
     _input: unknown,
-    saved: Awaited<ReturnType<Hearthhold["onAuth"]>>,
+    { saved, progress }: Awaited<ReturnType<Hearthhold["onAuth"]>>,
   ) {
     const prior = current.get(saved.accountId);
+    if (prior?.id === saved.id)
+      progress = prior.room.progress.get(saved.id) ?? progress;
     const savedZone = WHISPERWOOD.findIndex((map) => map.id === saved.map) + 1;
     const zone = prior?.id === saved.id ? prior.player.zone : savedZone;
     const position =
@@ -354,20 +451,35 @@ export class Hearthhold extends Room<{ state: HubState }> {
       race: saved.race,
       job: saved.job === "Emberweaver" ? "Emberweaver" : "Lanternguard",
       session: client.sessionId,
-      level: saved.level,
+      level: progress.level,
       guildId: saved.guildId,
-      potions: saved.potions,
+      experience: progress.experience,
+      protectedUntil: saved.protectedUntil,
+      allocated: progress.allocated,
+      gear: equipmentStats(progress.equipment),
+      potions: potionCount(progress),
       defeats: prior?.id === saved.id ? prior.player.defeats : 0,
       zone,
-      oil: prior?.id === saved.id ? prior.player.oil : 0,
+      oil: prior?.id === saved.id ? prior.player.oil : saved.oil,
+      checkpoint:
+        prior?.id === saved.id ? prior.player.checkpoint : saved.checkpoint,
       colors: JSON.stringify(saved.appearance),
       x: position.x,
       y: position.y,
     });
     this.owners.set(client.sessionId, saved.accountId);
     current.set(saved.accountId, { id: saved.id, client, room: this, player });
+    this.progress.set(player.id, progress);
     this.encounter.join(player);
+    if (prior?.id === player.id) {
+      this.encounter.inherit(player, prior.player, prior.room.encounter);
+    } else if (saved.respawnPending) {
+      this.forest.respawn(player);
+      player.protectedUntil = Date.now() + BALANCE.progression.protectionMs;
+      void this.queue(player, () => this.save(player));
+    }
     this.state.players.set(client.sessionId, player);
+    client.send("progress", progress);
     if (prior) prior.client.leave(4001, "Account active in another connection");
   }
 
@@ -400,6 +512,8 @@ export class Hearthhold extends Room<{ state: HubState }> {
     } else {
       connection.client = client;
       connection.player.online = true;
+      const progress = this.progress.get(connection.id);
+      if (progress) client.send("progress", progress);
     }
   }
 
@@ -411,6 +525,13 @@ export class Hearthhold extends Room<{ state: HubState }> {
     this.lastInteraction.delete(client.sessionId);
     const player = this.state.players.get(client.sessionId);
     this.state.players.delete(client.sessionId);
+    if (
+      player &&
+      ![...this.state.players.values()].some(
+        (member) => member.id === player.id,
+      )
+    )
+      this.progress.delete(player.id);
     if (player) this.forest.leave(player);
     const owner = this.owners.get(client.sessionId);
     this.owners.delete(client.sessionId);
@@ -421,7 +542,7 @@ export class Hearthhold extends Room<{ state: HubState }> {
       current.get(owner)?.room === this
     ) {
       current.delete(owner);
-      await this.save(player);
+      await this.queue(player, () => this.save(player));
     }
   }
 
@@ -519,51 +640,278 @@ export class Hearthhold extends Room<{ state: HubState }> {
     }
   }
 
-  private async potion(player: Player) {
-    if (
-      !player.hp ||
-      player.hp === player.maxHp ||
-      !player.potions ||
-      this.usingPotion.has(player.id)
-    )
+  private queue(player: Player, job: () => Promise<void>) {
+    const pending = (savingProgress.get(player.id) ?? Promise.resolve())
+      .then(job)
+      .catch((error: unknown) => this.reportError(error));
+    savingProgress.set(player.id, pending);
+    void pending.then(() => {
+      if (savingProgress.get(player.id) === pending)
+        savingProgress.delete(player.id);
+    });
+    return pending;
+  }
+
+  private publish(
+    player: Player,
+    progress: Progress,
+    owner: string | undefined,
+  ) {
+    const connection = owner ? current.get(owner) : undefined;
+    if (connection?.id !== player.id) return;
+    const { client, player: live, room } = connection;
+    room.progress.set(live.id, progress);
+    live.level = progress.level;
+    live.experience = progress.experience;
+    live.potions = potionCount(progress);
+    live.allocated = progress.allocated;
+    live.gear = equipmentStats(progress.equipment);
+    room.encounter.refresh(live);
+    if (live.online) client.send("progress", progress);
+  }
+
+  private command(client: Client, player: Player, action: ProgressAction) {
+    const live = this.progress.get(player.id);
+    if (!live) return;
+    if (action.kind === "read") {
+      client.send("progress", live);
       return;
-    this.usingPotion.add(player.id);
-    try {
-      const [spent] = await this.options.db.inventory.updateManyAndReturn({
-        where: {
-          characterId: player.id,
-          itemId: "healing-potion",
-          slot: 0,
-          quantity: { gt: 0 },
-        },
-        data: { quantity: { decrement: 1 } },
-      });
-      if (!spent) {
-        player.potions = 0;
-        return;
-      }
-      const owner = this.owners.get(player.session);
-      const live = (owner && current.get(owner)?.player) || player;
-      const recipient = live.id === player.id ? live : player;
-      recipient.potions = spent.quantity;
-      if (!recipient.hp) return;
-      const amount = Math.min(
-        recipient.maxHp - recipient.hp,
-        Math.ceil(recipient.maxHp * 0.4),
-      );
-      recipient.hp += amount;
-      if (amount)
-        this.broadcast("combat", {
-          owner: recipient.session,
-          zone: recipient.zone,
-          kind: "heal",
-          x: recipient.x,
-          y: recipient.y - 47,
-          amount,
-        });
-    } finally {
-      this.usingPotion.delete(player.id);
     }
+    if ("vendor" in action && !nearVendor(player, action.vendor)) {
+      client.send("notice", "Move closer to the shopkeeper.");
+      return;
+    }
+    if (!player.hp) return;
+    if (action.kind === "shop") {
+      client.send("shop", action.vendor);
+      return;
+    }
+    const owner = this.owners.get(player.session);
+    if (this.activeCommands.has(player.id)) return;
+    this.activeCommands.add(player.id);
+    void this.queue(player, async () => {
+      try {
+        const result = await changeProgress(
+          this.options.db,
+          player.id,
+          (progress) => {
+            if (
+              !owner ||
+              current.get(owner)?.player !== player ||
+              !player.online ||
+              !player.hp
+            )
+              return { error: "Action unavailable." };
+            if ("vendor" in action && !nearVendor(player, action.vendor))
+              return { error: "Move closer to the shopkeeper." };
+            if (action.kind === "allocate") {
+              if (
+                progress.autoAssign ||
+                statPoints(progress.level, progress.allocated) <= 0
+              )
+                return { error: "No stat points available." };
+              progress.allocated[action.stat] =
+                (progress.allocated[action.stat] ?? 0) + 1;
+              return { value: undefined };
+            }
+            if (action.kind === "auto") {
+              progress.autoAssign = action.enabled;
+              if (action.enabled)
+                progress.allocated = autoAllocate(
+                  player.job,
+                  progress.level,
+                  progress.allocated,
+                );
+              return { value: undefined };
+            }
+            if (action.kind === "buy") {
+              const error = buy(
+                progress,
+                action.vendor,
+                action.itemId,
+                HEARTHHOLD.lanternLevel,
+              );
+              return error ? { error } : { value: undefined, items: true };
+            }
+            if (action.kind === "unequip") {
+              if (
+                !progress.equipment.some(
+                  (entry) =>
+                    entry.slot === action.slot &&
+                    entry.itemId === action.itemId,
+                )
+              )
+                return { error: "That equipment slot changed." };
+              return unequip(progress, action.slot)
+                ? { value: undefined, items: true }
+                : { error: "Your bag is full." };
+            }
+            const entry = progress.bag.find(
+              (item) =>
+                item.slot === action.slot && item.itemId === action.itemId,
+            );
+            if (!entry) return { error: "That bag slot changed." };
+            if (action.kind === "equip")
+              return equip(progress, player.job, entry)
+                ? { value: undefined, items: true }
+                : { error: "Your job cannot equip this item." };
+            if (action.kind === "sell") {
+              const error = sell(progress, entry);
+              return error ? { error } : { value: undefined, items: true };
+            }
+            const effect = itemFor(entry.itemId)?.effect;
+            if (!effect) return { error: "That item cannot be used." };
+            if (effect === "heal" && player.hp === player.maxHp)
+              return { error: "HP is already full." };
+            if (effect === "recall" && !player.zone)
+              return { error: "You are already in Hearthhold." };
+            take(progress.bag, entry);
+            return { value: effect, items: true };
+          },
+        );
+        if ("error" in result) {
+          client.send("notice", result.error);
+          return;
+        }
+        this.publish(player, result.progress, owner);
+        const latest = owner && current.get(owner);
+        if (!latest || latest.id !== player.id) return;
+        const live = latest.player;
+        if (result.value === "heal" && live.hp) {
+          const amount = Math.min(
+            live.maxHp - live.hp,
+            Math.ceil(live.maxHp * 0.4),
+          );
+          live.hp += amount;
+          latest.room.broadcast("combat", {
+            owner: live.session,
+            zone: live.zone,
+            kind: "heal",
+            x: live.x,
+            y: live.y - 47,
+            amount,
+          });
+        } else if (result.value === "oil") {
+          live.oil++;
+          await latest.room.save(live);
+        } else if (result.value === "recall" && live.hp) {
+          Object.assign(live, HEARTHHOLD.spawn, {
+            zone: 0,
+            pose: "idle",
+            targetId: "",
+          });
+          latest.room.inputs.delete(live.session);
+          await latest.room.save(live);
+        }
+      } finally {
+        this.activeCommands.delete(player.id);
+      }
+    });
+  }
+
+  private reward(player: Player, monster: Monster) {
+    const boss = monster.kind === "grandmother-bark";
+    const { x, y, zone, night, level } = monster;
+    const owner = this.owners.get(player.session);
+    void this.queue(player, async () => {
+      const result = await changeProgress(
+        this.options.db,
+        player.id,
+        (progress) => {
+          const before = progress.level;
+          const xp = xpNeeded(before)
+            ? killXp(before, level, night, HEARTHHOLD.lanternLevel)
+            : 0;
+          Object.assign(progress, gainXp(before, progress.experience, xp));
+          if (progress.autoAssign)
+            progress.allocated = autoAllocate(
+              player.job,
+              progress.level,
+              progress.allocated,
+            );
+          const loot = rollDrops(level, boss);
+          progress.gold += loot.gold;
+          const collected = loot.items.filter(({ itemId, quantity }) =>
+            insert(progress.bag, itemId, quantity),
+          );
+          return {
+            value: { ...loot, before, xp, collected },
+            items: collected.length > 0,
+          };
+        },
+      );
+      if ("error" in result) return;
+      this.publish(player, result.progress, owner);
+      const { before, collected, items, gold, xp } = result.value;
+      const latest = owner && current.get(owner);
+      if (!latest || latest.id !== player.id) return;
+      const live = latest.player;
+      if (night) await latest.room.save(live);
+      const noteworthy = collected.reduce<
+        (typeof collected)[number] | undefined
+      >((best, entry) => {
+        const order = ["common", "rare", "epic", "legendary"];
+        const rank = (id: string) =>
+          order.indexOf(itemFor(id)?.rarity ?? "common");
+        return !best || rank(entry.itemId) >= rank(best.itemId) ? entry : best;
+      }, undefined);
+      this.broadcast("combat", {
+        owner: live.session,
+        zone,
+        kind: "item-loot",
+        x,
+        y,
+        rarity: noteworthy ? itemFor(noteworthy.itemId)?.rarity : "common",
+        label: noteworthy ? itemFor(noteworthy.itemId)?.name : undefined,
+      });
+      latest.client.send(
+        "notice",
+        [
+          xp ? `+${xp} XP` : "",
+          `+${gold} gold`,
+          ...collected.map(
+            ({ itemId, quantity }) => `${itemFor(itemId)?.name} ×${quantity}`,
+          ),
+          collected.length < items.length
+            ? "Bag full · some loot left behind"
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      );
+      if (result.progress.level > before)
+        latest.room.broadcast("combat", {
+          owner: live.session,
+          zone: live.zone,
+          kind: "level-up",
+          x: live.x,
+          y: live.y,
+          level: result.progress.level,
+        });
+    });
+  }
+
+  private deathPenalty(player: Player) {
+    const owner = this.owners.get(player.session);
+    void this.queue(player, async () => {
+      const result = await changeProgress(
+        this.options.db,
+        player.id,
+        (progress) => {
+          const lost = deathXpLoss(progress.level, progress.experience);
+          progress.experience -= lost;
+          return { value: lost };
+        },
+      );
+      if ("error" in result) return;
+      this.publish(player, result.progress, owner);
+      const latest = owner && current.get(owner);
+      await this.save(
+        latest && latest.id === player.id ? latest.player : player,
+      );
+      if (result.value && latest && latest.id === player.id)
+        latest.client.send("notice", `Defeated · ${result.value} XP lost`);
+    });
   }
 
   private async autosave() {
@@ -589,6 +937,10 @@ export class Hearthhold extends Room<{ state: HubState }> {
         x: Math.round(player.x),
         y: Math.round(player.y),
         map: WHISPERWOOD[player.zone - 1]?.id ?? "hearthhold",
+        oil: player.oil,
+        checkpoint: player.checkpoint,
+        respawnPending: !player.hp,
+        protectedUntil: player.protectedUntil,
       },
     });
   }

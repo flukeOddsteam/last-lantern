@@ -97,6 +97,7 @@
           <div class="resource health"><span>HP</span><progress id="hero-hp" aria-label="HP"></progress><output></output></div>
           <div class="resource mana"><span>MP</span><progress id="hero-mp" aria-label="MP"></progress><output></output></div>
           <div class="resource stamina"><span>STA</span><progress id="hero-stamina" aria-label="Stamina"></progress><output></output></div>
+          <progress id="hero-xp" class="experience" aria-label="Experience"></progress>
           <div class="status-line"><output id="combat-resources"></output><div id="hero-buffs" aria-label="Status effects"></div></div>
         </div>
       </aside>
@@ -148,6 +149,14 @@
         <nav id="journal-tabs" aria-label="Journal sections"></nav>
         <div id="journal-content"></div>
         <button type="button" data-close="journal-dialog" data-th="ปิด">Close</button>
+      </dialog>
+      <dialog id="shop-dialog" class="hud-frame" aria-labelledby="shop-title">
+        <div class="shop-banner">
+          <img id="shop-portrait" width="60" height="60" alt="">
+          <div><h2 id="shop-title"></h2><p id="shop-description"></p></div>
+        </div>
+        <div id="shop-content"></div>
+        <button type="button" data-close="shop-dialog" data-th="ปิด">Close</button>
       </dialog>
       <dialog id="lantern-post-dialog" class="hud-frame" aria-labelledby="lantern-post-title">
         <h2 id="lantern-post-title" data-th="เสาโคม">Lantern Post</h2>

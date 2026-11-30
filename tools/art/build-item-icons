@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Draw the progression item glyphs as 32 px original pixel art."""
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "public/art/items"
+OUT.mkdir(parents=True, exist_ok=True)
+INK = "#271d31"
+GOLD = "#e6ad67"
+LIGHT = "#fff2c6"
+icons = ("oil", "scroll", "sword", "staff", "coat", "boots", "moss", "gloves",
+         "ring", "cape", "amulet", "charm", "head", "coin")
+sheet = Image.new("RGBA", (len(icons) * 32, 32))
+
+for index, key in enumerate(icons):
+    image = Image.new("RGBA", (32, 32))
+    draw = ImageDraw.Draw(image)
+
+    def poly(points, color):
+        draw.polygon(points, fill=color, outline=INK, width=2)
+
+    def line(points, color=LIGHT, width=2):
+        draw.line(points, fill=color, width=width, joint="curve")
+
+    def oval(box, color):
+        draw.ellipse(box, fill=color, outline=INK, width=2)
+
+    if key == "oil":
+        poly([(12, 6), (21, 6), (21, 12), (25, 16), (23, 28), (8, 28),
+              (6, 17), (12, 12)], "#bd8b47")
+        poly([(12, 3), (21, 3), (21, 9), (12, 9)], GOLD)
+        poly([(15, 13), (21, 20), (18, 25), (12, 23), (12, 20)], "#ffdc79")
+        line([(16, 16), (14, 21)])
+    elif key == "scroll":
+        poly([(8, 5), (27, 5), (26, 20), (22, 27), (5, 27), (3, 23),
+              (8, 20)], "#f5d395")
+        line([(13, 10), (22, 10)], "#a27466")
+        line([(12, 14), (20, 14)], "#a27466")
+        line([(11, 18), (18, 18)], "#a27466")
+        oval((17, 19, 23, 25), "#c16c73")
+    elif key == "sword":
+        poly([(12, 16), (21, 6), (29, 3), (27, 11), (17, 22)], "#a3cfd8")
+        line([(15, 17), (25, 7)])
+        poly([(8, 18), (15, 24), (9, 29), (4, 26)], "#886351")
+        poly([(9, 14), (20, 23), (17, 26), (6, 18)], GOLD)
+    elif key == "staff":
+        poly([(6, 28), (4, 25), (21, 7), (25, 11), (10, 29)], "#aa7659")
+        line([(8, 24), (21, 11)], GOLD)
+        poly([(20, 3), (27, 4), (29, 11), (23, 16), (18, 12), (17, 7)], "#db7766")
+        poly([(22, 6), (26, 7), (26, 10), (22, 12), (20, 9)], "#ffd285")
+    elif key == "coat":
+        poly([(12, 5), (20, 5), (27, 8), (30, 17), (24, 20), (22, 17),
+              (23, 28), (8, 28), (9, 17), (6, 20), (2, 16), (5, 8)], "#789b81")
+        line([(12, 7), (16, 12), (21, 7)], GOLD)
+        line([(16, 12), (16, 25)], "#b8cba4")
+        line([(10, 21), (21, 21)], "#70535b", 3)
+    elif key == "boots":
+        poly([(6, 6), (14, 6), (14, 22), (17, 25), (16, 29), (3, 29),
+              (2, 25), (6, 20)], "#af795c")
+        poly([(18, 5), (26, 5), (26, 17), (30, 20), (30, 24), (18, 24)], "#c69466")
+        line([(8, 10), (12, 10)], GOLD)
+        line([(20, 9), (24, 9)], GOLD)
+    elif key == "moss":
+        poly([(2, 22), (7, 16), (9, 9), (15, 12), (20, 5), (24, 12),
+              (29, 15), (27, 25), (16, 28), (5, 26)], "#6f9d78")
+        line([(5, 23), (9, 18), (14, 19), (17, 14), (21, 16), (24, 12)], "#c4d890")
+        line([(13, 24), (17, 21), (23, 22)], "#a2c78c")
+    elif key == "gloves":
+        poly([(7, 29), (5, 19), (2, 14), (5, 11), (10, 15), (8, 5),
+              (13, 3), (16, 12), (20, 9), (27, 13), (25, 22), (19, 29)], "#a18065")
+        line([(8, 22), (16, 25), (22, 22)], GOLD)
+        line([(12, 10), (15, 18), (23, 14)], "#e4b98b")
+    elif key == "ring":
+        oval((6, 11, 26, 29), GOLD)
+        oval((11, 15, 21, 24), INK)
+        poly([(11, 5), (16, 2), (22, 6), (20, 12), (13, 12)], "#b3ecae")
+        line([(14, 6), (17, 5), (19, 7)])
+    elif key == "cape":
+        poly([(12, 4), (21, 4), (28, 27), (21, 25), (15, 29), (4, 27), (8, 16)], "#8c79bb")
+        line([(12, 9), (16, 8), (20, 9)], GOLD)
+        line([(13, 13), (10, 23), (15, 21)], "#baa8dd")
+        line([(20, 13), (23, 23)], "#baa8dd")
+    elif key == "amulet":
+        line([(4, 3), (5, 10), (12, 17), (20, 17), (27, 10), (28, 3)], GOLD)
+        poly([(16, 11), (24, 19), (20, 28), (12, 28), (8, 19)], "#ce914f")
+        poly([(16, 15), (20, 20), (16, 24), (12, 20)], "#ffe59c")
+    elif key == "charm":
+        line([(17, 11), (17, 6), (22, 3)], GOLD, 3)
+        poly([(9, 7), (16, 12), (10, 16), (5, 13)], "#83ae75")
+        poly([(18, 9), (24, 13), (27, 20), (21, 28), (13, 27), (7, 21), (11, 14)], "#f8b35e")
+        line([(18, 14), (22, 19), (20, 24)], "#fff29a", 3)
+    elif key == "head":
+        poly([(4, 18), (7, 9), (15, 4), (23, 7), (28, 17), (29, 23),
+              (20, 24), (19, 19), (13, 19), (12, 24), (3, 23)], "#8aa0a6")
+        line([(8, 15), (11, 10), (16, 8)], "#c7d4d4")
+    elif key == "coin":
+        oval((4, 4, 28, 28), GOLD)
+        oval((8, 8, 24, 24), "#d58a49")
+        line([(16, 10), (20, 16), (16, 22), (12, 16), (16, 10)])
+    image.save(OUT / f"{key}.png", optimize=True)
+    sheet.paste(image, (index * 32, 0))
+
+sheet.save(ROOT / "docs/art/progression-items.png", optimize=True)

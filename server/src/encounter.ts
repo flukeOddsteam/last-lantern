@@ -8,6 +8,8 @@ import {
   damage,
   insideTelegraph,
   walkable,
+  type Allocation,
+  type GearStats,
   type CombatFacing,
   type Job,
 } from "@last-lantern/shared";
@@ -18,6 +20,10 @@ export type Fighter = {
   targetId?: string;
   job: Job;
   level: number;
+  allocated?: Allocation;
+  gear?: GearStats;
+  checkpoint?: number;
+  protectedUntil?: number;
   x: number;
   y: number;
   direction: CombatFacing;
@@ -54,6 +60,9 @@ export type Event = {
   x: number;
   y: number;
   amount?: number;
+  rarity?: string;
+  label?: string;
+  level?: number;
   critical?: boolean;
   combo?: number;
   radius?: number;
@@ -83,8 +92,10 @@ type Control = {
   heatHotUntil: number;
   heatLockedUntil: number;
   cooldowns: Map<string, number>;
+  respawnAt: number;
 };
-const statsFor = (member: Fighter) => combatStats(member.job, member.level);
+const statsFor = (member: Fighter) =>
+  combatStats(member.job, member.level, member.allocated, member.gear);
 const toDummy = (fighter: Fighter, dummy: Dummy) =>
   Math.hypot(fighter.x - dummy.x, fighter.y - dummy.y);
 const stepClock = 0.05;
@@ -102,6 +113,8 @@ export class PracticeEncounter {
       target(member: Fighter): Dummy | undefined;
       walkable(zone: number, x: number, y: number): boolean;
       respawn(member: Fighter): void;
+      died?(member: Fighter): void;
+      defeated?(member: Fighter, target: Dummy): void;
     },
   ) {}
 
@@ -126,8 +139,30 @@ export class PracticeEncounter {
       heatHotUntil: 0,
       heatLockedUntil: 0,
       cooldowns: new Map(),
+      respawnAt: 0,
     });
   }
+  refresh(member: Fighter) {
+    const stats = statsFor(member);
+    if (member.hp)
+      member.hp = Math.max(1, stats.hp - (member.maxHp - member.hp));
+    member.mana = Math.max(0, stats.mana - (member.maxMana - member.mana));
+    member.maxHp = stats.hp;
+    member.maxMana = stats.mana;
+  }
+
+  inherit(member: Fighter, prior: Fighter, encounter: PracticeEncounter) {
+    const previous = encounter.controls.get(prior.session);
+    if (previous) this.controls.set(member.session, previous);
+    member.hp = prior.hp
+      ? Math.max(1, member.maxHp - (prior.maxHp - prior.hp))
+      : 0;
+    member.mana = Math.max(0, member.maxMana - (prior.maxMana - prior.mana));
+    member.stamina = prior.stamina;
+    member.protectedUntil = prior.protectedUntil ?? 0;
+    member.pose = prior.pose;
+  }
+
   remove(session: string) {
     this.controls.delete(session);
   }
@@ -182,12 +217,12 @@ export class PracticeEncounter {
     const stats = statsFor(member);
     const bonus = now < state.heatHotUntil ? 0.3 : 0;
     const roll = this.random();
-    const critical = element !== "burn" && roll > 0.92;
+    const critical = element !== "burn" && this.random() < stats.crit;
     const amount = Math.min(
       dummy.hp,
       damage(
         member.job === "Emberweaver" ? stats.magic : stats.physical,
-        critical ? power * 1.35 : power,
+        critical ? power * stats.critDamage : power,
         dummy.defense ?? BALANCE.combat.trainingDefense,
         roll,
         bonus,
@@ -215,7 +250,8 @@ export class PracticeEncounter {
       },
     );
     if (!dummy.hp) {
-      if (!member.zone) this.resetAt = now + 2500;
+      if (member.zone) this.field?.defeated?.(member, dummy);
+      else this.resetAt = now + 2500;
       this.fx(member, "defeated", dummy.x, dummy.y);
     }
     return true;
@@ -257,6 +293,7 @@ export class PracticeEncounter {
 
     if (now < state.globalAt || now < state.frozenUntil) return;
     const zone = member.zone;
+    const { speed } = statsFor(member);
     const dummy = zone ? this.field?.target(member) : this.dummy;
     if (action === "basic") {
       if (now < state.basicAt) return;
@@ -266,7 +303,7 @@ export class PracticeEncounter {
           ? 0
           : (state.combo + 1) % comboPower.length;
       state.lastBasic = now;
-      state.basicAt = now + comboDelayMs;
+      state.basicAt = now + comboDelayMs / speed;
       state.globalAt = now + 100;
       this.pose(member, state, `attack_${state.combo + 1}`, now, 300);
       this.fx(
@@ -313,7 +350,7 @@ export class PracticeEncounter {
         ? "attack_3"
         : "cast",
       now,
-      360,
+      360 / speed,
     );
 
     const origin = { x: member.x, y: member.y };
@@ -355,7 +392,7 @@ export class PracticeEncounter {
       ? { x: targetInRange.x, y: targetInRange.y }
       : { x: origin.x + dx * range, y: origin.y + dy * range };
     if (skill.id === "bolt") {
-      const duration = 240;
+      const duration = Math.round(240 / speed);
       this.fx(
         member,
         skill.element,
@@ -396,14 +433,15 @@ export class PracticeEncounter {
       });
     } else if (skill.id === "meteor") {
       const { x, y } = aim;
+      const duration = Math.round(1200 / speed);
       const round = this.resetAt;
       this.fx(member, "spell-mark", x, y, {
         radius: ART.tile * 3,
-        duration: 1200,
+        duration,
         skill: skill.id,
         stage: "area",
       });
-      this.time.once(1200, () => {
+      this.time.once(duration, () => {
         const active = this.time.current(member.session);
         if (!active?.hp || active.zone !== zone) return;
         if (
@@ -532,6 +570,21 @@ export class PracticeEncounter {
     for (const member of members) {
       const state = this.controls.get(member.session);
       if (!state) continue;
+      if (!member.hp) {
+        if (!state.respawnAt || now < state.respawnAt) continue;
+        state.respawnAt = 0;
+        member.hp = member.maxHp;
+        member.mana = member.maxMana;
+        member.stamina = BALANCE.stamina.max;
+        member.heat = member.resolve = member.shield = 0;
+        member.guarding = false;
+        member.protectedUntil = now + BALANCE.progression.protectionMs;
+        member.pose = "idle";
+        this.field?.respawn(member);
+        this.fx(member, "protected", member.x, member.y, {
+          duration: BALANCE.progression.protectionMs,
+        });
+      }
       if (now - state.staminaAt >= BALANCE.stamina.regenDelayMs) {
         member.stamina = Math.min(
           BALANCE.stamina.max,
@@ -590,9 +643,21 @@ export class PracticeEncounter {
     x: number,
     y: number,
     now = Date.now(),
+    magic = false,
   ) {
     const state = this.controls.get(live.session);
-    if (!state || !live.hp || now < state.dodgeUntil) return false;
+    if (
+      !state ||
+      !live.hp ||
+      now < Math.max(state.dodgeUntil, live.protectedUntil ?? 0)
+    )
+      return false;
+    const stats = statsFor(live);
+    if (stats.dodge && this.random() < stats.dodge) {
+      this.fx(live, "evade", live.x, live.y - 70);
+      return false;
+    }
+    force = damage(force, 1, magic ? stats.magicDefense : stats.defense, 0.5);
     const [dx, dy] = FACING_VECTOR[live.direction];
     const facing = (x - live.x) * dx + (y - live.y) * dy > 0;
     let amount = live.guarding && facing ? Math.round(force * 0.4) : force;
@@ -635,19 +700,10 @@ export class PracticeEncounter {
       now,
       live.hp ? 190 : 1200,
     );
-    if (!live.hp)
-      this.time.once(1200, () => {
-        const current = this.time.current(live.session);
-        if (!current) return;
-        current.hp = current.maxHp;
-        current.mana = current.maxMana;
-        if (current.zone) this.field?.respawn(current);
-        else {
-          current.x = TRAINING.x - ART.tile * 4;
-          current.y = TRAINING.y;
-        }
-        current.pose = "idle";
-      });
+    if (!live.hp) {
+      state.respawnAt = now + 1200;
+      this.field?.died?.(live);
+    }
     return true;
   }
 }

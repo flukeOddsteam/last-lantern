@@ -221,3 +221,4 @@ export {
 export type { Job, CombatFacing } from "./combat.js";
 
 export * from "./whisperwood.js";
+export * from "./progression.js";

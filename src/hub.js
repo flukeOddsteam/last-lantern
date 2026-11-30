@@ -519,9 +519,11 @@ export function launchHub({
     }
 
     update(time, dt) {
-      const chatFocused = ["INPUT", "SELECT", "TEXTAREA"].includes(
-        document.activeElement?.tagName,
-      );
+      const chatFocused =
+        document.querySelector("dialog[open]") ||
+        ["INPUT", "SELECT", "TEXTAREA"].includes(
+          document.activeElement?.tagName,
+        );
       const active = (a, b, binding) =>
         Number(
           !chatFocused &&
@@ -623,7 +625,7 @@ export function launchHub({
           }
           focus = selected && {
             kind: selected.kind,
-            level: WHISPERWOOD[local.zone - 1].levels[0],
+            level: selected.level,
             ...WHISPERWOOD_MONSTERS[selected.kind],
             hp: selected.hp,
             maxHp: selected.maxHp,
