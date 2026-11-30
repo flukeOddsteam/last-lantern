@@ -145,17 +145,118 @@ for stage in ("cast", "area", "impact"):
             sheet.paste(paint(skill, stage, frame), (frame*cell, row*cell))
     export(sheet, f"{stage}.png")
 
+def paint_icon(skill):
+    """Draw the action silhouette separately from the animated effects."""
+    edge, mid, core = colors = palettes[skills[skill][0]]
+    ink = "#181422"
+    badge = Image.new("RGBA", (32, 32), ink)
+    draw = ImageDraw.Draw(badge)
+    draw.ellipse((1, 1, 30, 30), fill="#302638", outline=edge)
+    draw.arc((3, 3, 28, 28), 195, 320, fill=mid)
+    def shape(points, fill=mid):
+        draw.polygon(points, fill=fill, outline=ink)
+    def line(points, fill=core, width=2):
+        draw.line(points, fill=fill, width=width, joint="curve")
+    def gleam(x, y, size=3):
+        star(draw, x, y, size, core)
+    def sword():
+        shape([(7, 24), (12, 18), (10, 15), (13, 13), (16, 16),
+               (22, 7), (27, 5), (25, 12), (17, 21), (18, 24),
+               (15, 25), (13, 22), (9, 27)], mid)
+        line([(16, 18), (24, 9)])
+    if skill == "bash":
+        shape([(6, 9), (14, 6), (19, 9), (19, 19), (13, 26), (7, 22)], edge)
+        shape([(9, 10), (14, 8), (17, 10), (17, 18), (13, 23), (9, 21)], mid)
+        line([(13, 10), (13, 20)])
+        gleam(22, 14, 5)
+        line([(21, 21), (25, 23)], mid, 1)
+    elif skill == "taunt":
+        draw.ellipse((6, 6, 25, 25), outline=edge, width=2)
+        draw.arc((8, 8, 23, 23), 180, 360, fill=mid, width=2)
+        shape([(12, 12), (14, 12), (14, 8), (18, 8), (18, 12), (21, 12),
+               (19, 23), (13, 23)], mid)
+        line([(16, 12), (16, 20)])
+        gleam(7, 16, 2)
+        gleam(24, 16, 2)
+    elif skill == "bulwark":
+        shape([(6, 23), (6, 12), (8, 12), (8, 9), (11, 9), (11, 13),
+               (14, 13), (14, 8), (18, 8), (18, 13), (21, 13), (21, 9),
+               (24, 9), (24, 23)], edge)
+        line([(7, 14), (24, 14)], mid)
+        line([(7, 19), (24, 19)], mid, 1)
+        line([(16, 15), (16, 22)])
+    elif skill == "cleave":
+        draw.arc((3, 6, 25, 28), 20, 185, fill=edge, width=4)
+        draw.arc((4, 5, 25, 26), 25, 174, fill=mid, width=3)
+        sword()
+        gleam(24, 18, 2)
+    elif skill == "guardian":
+        draw.arc((7, 7, 24, 24), 180, 360, fill=mid, width=2)
+        shape([(16, 10), (23, 14), (21, 23), (16, 27), (10, 23), (8, 14)], edge)
+        shape([(16, 12), (21, 15), (19, 22), (16, 25), (12, 22), (10, 15)], mid)
+        gleam(16, 18, 5)
+    elif skill == "unbreakable":
+        shape([(8, 9), (13, 6), (16, 10), (20, 6), (24, 9), (23, 15),
+               (21, 17), (23, 23), (21, 26), (10, 26), (8, 23),
+               (10, 17), (8, 15)], edge)
+        line([(10, 11), (16, 15), (22, 11)], mid, 3)
+        line([(16, 15), (16, 24)], core, 2)
+        line([(11, 21), (14, 23)], mid, 1)
+        line([(21, 21), (18, 23)], mid, 1)
+    elif skill == "bolt":
+        shape([(5, 23), (12, 16), (8, 16), (15, 12), (13, 11), (23, 6),
+               (27, 10), (26, 16), (21, 20), (15, 23)], edge)
+        shape([(9, 22), (17, 14), (15, 13), (23, 8), (26, 11), (24, 16),
+               (20, 19)], mid)
+        line([(15, 19), (24, 10)], core, 3)
+    elif skill == "ring":
+        draw.ellipse((5, 13, 26, 24), outline=edge, width=4)
+        draw.ellipse((6, 13, 25, 22), outline=mid, width=2)
+        for x, y, h in [(7, 20, 9), (14, 15, 8), (22, 18, 9), (18, 25, 8)]:
+            flame(draw, x, y, h, 2, 1, colors)
+    elif skill == "wall":
+        shape([(5, 16), (26, 16), (26, 25), (5, 25)], edge)
+        line([(6, 21), (25, 21)], ink, 1)
+        line([(12, 17), (12, 20)], ink, 1)
+        line([(19, 22), (19, 24)], ink, 1)
+        for x, height in [(9, 8), (16, 12), (23, 9)]:
+            flame(draw, x, 16, height, 3, 1, colors)
+    elif skill == "blink":
+        draw.arc((4, 8, 16, 26), 70, 290, fill=edge, width=3)
+        draw.arc((15, 6, 28, 24), 280, 455, fill=core, width=3)
+        shape([(6, 19), (12, 14), (12, 17), (19, 11), (19, 14),
+               (23, 13), (22, 20), (19, 18), (12, 24), (12, 20)], mid)
+    elif skill == "meteor":
+        shape([(8, 4), (15, 8), (14, 4), (21, 10), (24, 20), (18, 24),
+               (12, 21)], edge)
+        shape([(10, 7), (18, 12), (22, 17), (19, 22), (14, 19)], mid)
+        shape([(14, 18), (17, 14), (22, 16), (24, 20), (20, 23), (15, 22)], core)
+        line([(8, 26), (12, 24), (15, 27), (20, 25), (26, 26)], mid)
+    elif skill == "vent":
+        draw.arc((6, 12, 25, 28), 180, 360, fill=mid, width=3)
+        line([(7, 23), (24, 23)], edge, 3)
+        line([(16, 22), (20, 16)])
+        for x, y in [(10, 11), (16, 10), (22, 11)]:
+            line([(x - 2, y - 2), (x, y - 5), (x + 2, y - 2)], mid, 1)
+            line([(x, y - 4), (x, y + 1)], core, 1)
+    elif skill == "basic":
+        sword()
+    elif skill == "magic":
+        line([(10, 25), (21, 10)], mid, 3)
+        gleam(21, 10, 5)
+    elif skill == "dodge":
+        shape([(11, 8), (20, 9), (18, 17), (25, 19), (25, 24),
+               (12, 24), (9, 20)], mid)
+        line([(7, 15), (10, 15)])
+        line([(5, 20), (8, 20)])
+    else:
+        badge.alpha_composite(paint(skill, "area", 2).resize((27, 27), Image.Resampling.NEAREST), (2, 2))
+    return badge.resize((cell, cell), Image.Resampling.NEAREST)
+
+
 icons = Image.new("RGBA", (cell, cell*len(skills)))
 for row, skill in enumerate(skills):
-    badge = Image.new("RGBA", (cell, cell))
-    draw = ImageDraw.Draw(badge)
-    edge, mid, _ = palettes[skills[skill][0]]
-    draw.rectangle((0, 0, 63, 63), fill="#201d24")
-    draw.polygon([(4, 11), (11, 4), (52, 4), (59, 11), (59, 52),
-                  (52, 59), (11, 59), (4, 52)], fill="#372922", outline=edge)
-    draw.line((12, 6, 51, 6), fill=mid)
-    badge.alpha_composite(paint(skill, "area", 2))
-    icons.paste(badge, (0, row*cell))
+    icons.paste(paint_icon(skill), (0, row*cell))
 export(icons, "icons.png")
 export(icons.resize((32, 32 * len(skills)), Image.Resampling.NEAREST), "icons-32.png")
 (root / "shared/data/combat-fx.json").write_text(json.dumps({

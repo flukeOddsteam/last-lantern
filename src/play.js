@@ -447,16 +447,31 @@ $("quest-guide").onclick = () => {
   else if (diary.objective()) world?.guide(diary.objective());
 };
 
-function collapse(button, panel, compact = false) {
-  const set = (hidden) => {
-    panel.hidden = hidden;
-    button.setAttribute("aria-expanded", String(!hidden));
-  };
-  button.onclick = () => set(!panel.hidden);
-  if (compact) set(matchMedia("(max-width: 560px)").matches);
+const compactHud = matchMedia(
+  "(max-width: 560px), (max-width: 950px) and (pointer: coarse)",
+);
+const hudPanels = [
+  ["quest-toggle", "quest-panel"],
+  ["minimap-toggle", "minimap-panel"],
+  ["chat-toggle", "chat-body"],
+].map(([trigger, panel]) => ({ trigger: $(trigger), panel: $(panel) }));
+function togglePanel({ trigger, panel }, open) {
+  panel.hidden = !open;
+  trigger.setAttribute("aria-expanded", String(open));
 }
-collapse($("quest-toggle"), $("quest-content"));
-collapse($("chat-toggle"), $("chat-body"), true);
+function resetPanels() {
+  for (const entry of hudPanels) togglePanel(entry, !compactHud.matches);
+}
+for (const entry of hudPanels) {
+  entry.trigger.onclick = () => {
+    const open = entry.panel.hidden;
+    if (open && compactHud.matches)
+      for (const other of hudPanels) togglePanel(other, false);
+    togglePanel(entry, open);
+  };
+}
+compactHud.addEventListener("change", resetPanels);
+resetPanels();
 function sendField(action) {
   if (room?.connection.isOpen) room.send("field", action);
 }

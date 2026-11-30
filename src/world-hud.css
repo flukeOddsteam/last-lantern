@@ -190,3 +190,42 @@ button[data-icon],#hero-buffs span[data-icon] { background-image:var(--glyph); b
 .journal-skill { width:42px; height:42px; border-radius:16px; background-size:100% auto; image-rendering:pixelated; }
 #journal-tooltip { display:block; min-height:1em; margin-top:8px; color:#f4ca95; font-size:12px; }
 .in-world dialog input[type=range] { accent-color:#ecad64; }
+
+.compact-trigger { display:none; }
+#minimap-panel { display:grid; gap:5px; }
+#quest-toggle { background-image:none; }
+.world-hud #chat-toggle { position:absolute; top:4px; right:8px; }
+.world-hud #chat-tabs { padding-right:48px; justify-content:flex-start; }
+.world-hud:has(#chat-body[hidden]) { min-height:54px; }
+@media (max-width:560px), (max-width:950px) and (pointer:coarse) {
+  #quest-tracker,.map-frame,.world-hud,.world-hud:has(#chat-body[hidden]) {
+    top:var(--edge); bottom:auto; left:auto; transform:none; width:auto;
+    min-height:0; padding:0; border:0; background:none; box-shadow:none; z-index:4;
+  }
+  .map-frame { right:var(--edge); }
+  #quest-tracker { right:calc(var(--edge) + 49px); }
+  .world-hud,.world-hud:has(#chat-body[hidden]) { right:calc(var(--edge) + 98px); }
+  .compact-trigger,#quest-toggle,.world-hud #chat-toggle {
+    display:block; position:static; width:44px; height:44px; min-height:44px; padding:0;
+    border-radius:50%; background-color:#222838; border:1px solid #c595648c;
+    background-image:var(--glyph); box-shadow:0 3px 9px #100a1d83;
+  }
+  #quest-toggle span { display:none; }
+  .hud-panel {
+    position:absolute; top:50px; width:185px; padding:8px; text-align:left;
+    border:1px solid #c99b636e; border-radius:14px; background:#202232f5;
+    box-shadow:0 7px 24px #100a1d83;
+  }
+  #minimap-panel { right:0; }
+  #quest-panel { right:-49px; }
+  #chat-body { right:-98px; width:min(340px,calc(100vw - 14px)); }
+  .world-hud #chat-tabs { padding-right:0; }
+  #target-frame { top:calc(var(--edge) + 52px); }
+}
+@media (max-width:560px) {
+  #target-frame { top:calc(var(--edge) + 111px); }
+  #world-event { top:calc(var(--edge) + 184px); }
+}
+@media (max-width:360px) {
+  .hero-stats { width:94px; }
+}

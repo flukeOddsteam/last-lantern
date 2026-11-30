@@ -1,3 +1,5 @@
+import { seededRandom, woodlandTrailY } from "./scenery.js";
+
 const tile = 128;
 const chunk = 512;
 const grass = [
@@ -12,18 +14,11 @@ const dirt = [
   ["#5d503f", "#695843", "#786149", "#8b7357"],
 ];
 
-function random(seed) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-}
-
 function makeVariant(palette, isGrass, seed) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = tile;
   const ctx = canvas.getContext("2d");
-  const roll = random(seed);
+  const roll = seededRandom(seed);
   ctx.fillStyle = isGrass ? "#2c483b" : "#695842";
   ctx.fillRect(0, 0, tile, tile);
   // Vary the direction, density and color of the marks as well as their position.
@@ -98,16 +93,20 @@ export function woodlandGround(scene, map, zone) {
   );
   const active = new Map();
   let lastBounds;
-  const pathY = (x) => map.middle + (zone === 3 ? 0 : 23 * Math.sin(x / 130));
+  const pathY = (x) => woodlandTrailY(map, x);
   const verge = (x) =>
-    47 + 9 * Math.sin(x / 67) + 5 * Math.sin(x / 21) + 3 * Math.sin(x / 7);
+    46 +
+    15 * Math.sin(x / 196 + zone) +
+    8 * Math.sin(x / 71) +
+    3 * Math.sin(x / 13) +
+    32 * Math.exp(-(((x - map.post.x) / 134) ** 2));
   const arena = map.eventPoint;
   const make = (key, col, row) => {
     const left = col * chunk;
     const top = row * chunk;
     const texture = scene.textures.createCanvas(key, chunk, chunk);
     const ctx = texture.getContext();
-    const roll = random((zone * 3989 + col * 104729 + row * 65537) >>> 0);
+    const roll = seededRandom((zone * 3989 + col * 104729 + row * 65537) >>> 0);
     const stamp = (tiles) => {
       for (let y = 0; y < chunk; y += tile)
         for (let x = 0; x < chunk; x += tile)
