@@ -1,0 +1,37 @@
+{
+  "stamina": {
+    "max": 100,
+    "dodgeCost": 25,
+    "regen": 20,
+    "regenDelayMs": 500,
+    "dodgeMs": 350
+  },
+  "combat": {
+    "maxTrainingHp": 480,
+    "trainingDefense": 12,
+    "hitStopMs": 42,
+    "comboResetMs": 920,
+    "comboDelayMs": 420,
+    "comboPower": [1.0, 1.14, 1.3],
+    "variance": 0.05,
+    "minimumDamage": 1
+  },
+  "classes": {
+    "Lanternguard": {
+      "hpMultiplier": 1.3,
+      "strength": 10,
+      "vitality": 9,
+      "intellect": 3,
+      "wisdom": 4,
+      "weaponPower": 12
+    },
+    "Emberweaver": {
+      "hpMultiplier": 0.85,
+      "strength": 3,
+      "vitality": 5,
+      "intellect": 11,
+      "wisdom": 8,
+      "weaponPower": 12
+    }
+  }
+}

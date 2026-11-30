@@ -223,3 +223,43 @@ test("landscape touch client enters the hub with a native-resolution canvas", as
     await context.close();
   }
 });
+
+test("both starter classes can use server-authoritative training combat", async ({
+  page,
+  browser,
+}) => {
+  const stamp = Date.now().toString(36);
+  await page.goto("/play.html");
+  await page.getByRole("button", { name: "Continue as guest" }).click();
+  await page.locator("#create [name=name]").fill(`Ember ${stamp}`);
+  await page.locator("#create [name=job]").selectOption("Emberweaver");
+  await page.getByRole("button", { name: "Create and enter" }).click();
+  await expect(page.locator("#training-health")).toContainText("480/480");
+  await page.getByRole("button", { name: /Ember Bolt/ }).click();
+  await expect(page.locator("#training-health")).not.toContainText("480/480");
+  await expect(page.locator("#combat-resources")).toContainText("Heat 10");
+  await page.getByRole("button", { name: "Dodge", exact: true }).click();
+  await expect(page.locator("#combat-resources")).toContainText("Stamina 75");
+
+  const friend = await browser.newContext();
+  try {
+    const second = await friend.newPage();
+    await second.goto("/play.html");
+    await second.getByRole("button", { name: "Continue as guest" }).click();
+    await second.locator("#create [name=name]").fill(`Guard ${stamp}`);
+    await second.getByRole("button", { name: "Create and enter" }).click();
+    await expect(second.locator("#combat-resources")).toContainText(
+      "Resolve 0",
+    );
+    const original = await second.locator("#training-health").textContent();
+    await second.keyboard.down("ArrowRight");
+    await second.waitForTimeout(780);
+    await second.keyboard.up("ArrowRight");
+    await second.getByRole("button", { name: /Shield Bash/ }).click();
+    await expect(second.locator("#training-health")).not.toHaveText(
+      original || "",
+    );
+  } finally {
+    await friend.close();
+  }
+});

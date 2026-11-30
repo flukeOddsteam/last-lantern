@@ -61,3 +61,11 @@ dialog::backdrop{background:#100d16a0}
   .world-hud{inset-inline:6px}
   .world-hud button,.in-world .top button{padding-inline:7px}
 }
+
+#combat-panel{position:absolute;z-index:2;right:14px;bottom:max(12px,env(safe-area-inset-bottom));max-width:min(495px,94vw);padding:10px;background:#17131dda;border-radius:6px}
+#combat-panel p{margin:0 0 5px;color:#efd3ae}
+.combat-actions,#skills{display:flex;gap:4px;flex-wrap:wrap}
+.combat-actions button{min-height:32px;padding:4px 7px;font-size:.84rem}
+.combat-actions button:disabled{opacity:.48}
+@media(max-width:1050px){#combat-panel{bottom:auto;top:64px;max-width:min(420px,48vw)}}
+@media(max-width:610px){#combat-panel{top:114px;left:6px;right:6px;max-width:none}.combat-actions button{min-height:28px}}

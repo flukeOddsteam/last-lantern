@@ -1,10 +1,18 @@
 import { Room, ServerError, type Client } from "@colyseus/core";
 import { MapSchema, Schema, defineTypes } from "@colyseus/schema";
-import { HEARTHHOLD, walkable } from "@last-lantern/shared";
+import {
+  BALANCE,
+  HEARTHHOLD,
+  TRAINING,
+  walkable,
+  type CombatFacing,
+  type Job,
+} from "@last-lantern/shared";
 import { z } from "zod";
 import type { PrismaClient } from "../generated/client.js";
 import type { accountAuth } from "./auth.js";
 import { worldClock } from "./clock.js";
+import { PracticeEncounter } from "./encounter.js";
 import { filterChat } from "./profanity.js";
 import { directionFor, positionStep } from "./movement.js";
 
@@ -12,32 +20,74 @@ class Player extends Schema {
   id = "";
   name = "";
   race = "";
-  job = "";
+  job: Job = "Lanternguard";
+  level = 1;
+  session = "";
   colors = "{}";
   x = 0;
   y = 0;
-  direction = "down";
+  direction: CombatFacing = "down";
   pose = "idle";
   online = true;
+  hp = 0;
+  maxHp = 0;
+  mana = 0;
+  maxMana = 0;
+  stamina = 100;
+  heat = 0;
+  resolve = 0;
+  shield = 0;
+  guarding = false;
 }
 defineTypes(Player, {
   id: "string",
   name: "string",
   race: "string",
   job: "string",
+  level: "uint16",
+  session: "string",
   colors: "string",
   x: "float64",
   y: "float64",
   direction: "string",
   pose: "string",
   online: "boolean",
+  hp: "uint16",
+  maxHp: "uint16",
+  mana: "float32",
+  maxMana: "uint16",
+  stamina: "float32",
+  heat: "uint8",
+  resolve: "float32",
+  shield: "uint16",
+  guarding: "boolean",
+});
+
+class Target extends Schema {
+  hp = BALANCE.combat.maxTrainingHp;
+  maxHp = BALANCE.combat.maxTrainingHp;
+  x = TRAINING.x;
+  y = TRAINING.y;
+  stunUntil = 0;
+  tauntedUntil = 0;
+}
+defineTypes(Target, {
+  hp: "uint16",
+  maxHp: "uint16",
+  x: "uint16",
+  y: "uint16",
 });
 
 class HubState extends Schema {
   players = new MapSchema<Player>();
   cycle = 0;
+  target = new Target();
 }
-defineTypes(HubState, { players: { map: Player }, cycle: "uint16" });
+defineTypes(HubState, {
+  players: { map: Player },
+  cycle: "uint16",
+  target: Target,
+});
 
 type Options = {
   db: PrismaClient;
@@ -83,12 +133,18 @@ const chatPayload = z.object({
   target: z.string().max(20).optional(),
 });
 const emotePayload = z.enum(["wave", "sit"]);
+const combatAction = z.union([
+  z.literal("basic"),
+  z.literal("dodge"),
+  z.number().int().min(1).max(6),
+]);
 const reservation = z.object({ characterId: z.string().min(1).max(50) });
 
 export class Hearthhold extends Room<{ state: HubState }> {
   maxClients = 40;
   state = new HubState();
   private options!: Options;
+  private encounter!: PracticeEncounter;
   private inputs = new Map<string, Input>();
   private owners = new Map<string, string>();
   private lastChat = new Map<string, number>();
@@ -97,6 +153,26 @@ export class Hearthhold extends Room<{ state: HubState }> {
 
   onCreate(options: Options) {
     this.options = options;
+    this.encounter = new PracticeEncounter(this.state.target, {
+      once: (delay, action) => {
+        this.clock.setTimeout(action, delay);
+      },
+      emit: (event) => this.broadcast("combat", event),
+      current: (session) => {
+        const player = this.state.players.get(session);
+        return player?.online ? player : undefined;
+      },
+      players: () =>
+        [...this.state.players.values()].filter(
+          (player) => player.online && player.hp > 0,
+        ),
+    });
+    this.onMessage("combat", (client, payload: unknown) => {
+      const action = combatAction.safeParse(payload);
+      const player = this.state.players.get(client.sessionId);
+      if (action.success && player?.online)
+        this.encounter.act(player, action.data);
+    });
     this.state.cycle = worldClock.read();
     this.clock.setInterval(() => {
       this.state.cycle = worldClock.read();
@@ -167,13 +243,16 @@ export class Hearthhold extends Room<{ state: HubState }> {
       id: saved.id,
       name: saved.name,
       race: saved.race,
-      job: saved.job,
+      job: saved.job === "Emberweaver" ? "Emberweaver" : "Lanternguard",
+      session: client.sessionId,
+      level: saved.level,
       colors: JSON.stringify(saved.appearance),
       x: position.x,
       y: position.y,
     });
     this.owners.set(client.sessionId, saved.accountId);
     current.set(saved.accountId, { id: saved.id, client, room: this, player });
+    this.encounter.join(player);
     this.state.players.set(client.sessionId, player);
     if (prior) prior.client.leave(4001, "Account active in another connection");
   }
@@ -211,6 +290,7 @@ export class Hearthhold extends Room<{ state: HubState }> {
   }
 
   async onLeave(client: Client) {
+    this.encounter.remove(client.sessionId);
     this.inputs.delete(client.sessionId);
     this.lastChat.delete(client.sessionId);
     this.lastEmote.delete(client.sessionId);
@@ -231,18 +311,41 @@ export class Hearthhold extends Room<{ state: HubState }> {
 
   private step() {
     const now = Date.now();
+    const online = [...this.state.players.values()].filter(
+      (player) => player.online,
+    );
+    this.encounter.tick(online, now);
     this.state.players.forEach((player, session) => {
+      if (
+        !player.online ||
+        !player.hp ||
+        this.encounter.frozen(player, now) ||
+        this.encounter.posing(player, now)
+      )
+        return;
+      if (!["idle", "walk", "sit"].includes(player.pose)) player.pose = "idle";
       const input = this.inputs.get(session);
       if (!input || now - input.at > 300 || (!input.dx && !input.dy)) {
         if (player.pose === "walk") player.pose = "idle";
         return;
       }
       player.direction = directionFor(input.dx, input.dy);
-      const next = positionStep(player.x, player.y, input.dx, input.dy, 0.05);
+      const next = positionStep(
+        player.x,
+        player.y,
+        input.dx * (player.guarding ? 0.5 : 1),
+        input.dy * (player.guarding ? 0.5 : 1),
+        0.05,
+      );
       player.pose =
         next.x !== player.x || next.y !== player.y ? "walk" : "idle";
-      player.x = next.x;
-      player.y = next.y;
+      if (
+        Math.hypot(next.x - this.state.target.x, next.y - this.state.target.y) >
+        25
+      ) {
+        player.x = next.x;
+        player.y = next.y;
+      }
     });
   }
 

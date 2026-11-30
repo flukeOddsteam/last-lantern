@@ -1,6 +1,7 @@
 # PROGRESS
 
 ## Phase 0 · High-detail art review (approved)
+
 Owner approved Phase 0. PR #1 merged into main at `9ce3d45`.
 
 - ✅ Added the 256 px frame, 170 px standing target, y=232 baseline, 64 px tiles and 1× camera override.
@@ -22,6 +23,8 @@ Owner approved Phase 0. PR #1 merged into main at `9ce3d45`.
 
 - Visual follow-up · Full-window HUD, darker nights with emissive lights, blended terrain, larger buildings, and spaced NPCs.
 
-## Next phase · Phase 2
+## Phase 2 · Combat and first biome in progress
 
-- Begin combat and the first biome after Phase 1. Stop before Phase 3.
+- Combat core · Hearthhold training encounter with server-authoritative damage, a basic combo, dodge and stamina, resource and cooldown tracking, damage numbers, telegraphs, and safe respawn. The training hotbar exposes the starter Lanternguard and Emberweaver abilities.
+- Remaining combat work · Skill tree UI, frame-based hitboxes, hit-stop, projectile behavior, and dedicated combat animation coverage for other character combinations.
+- Next PRs · Whisperwood maps, monsters and events, then progression, items and quests. Stop before Phase 3.
