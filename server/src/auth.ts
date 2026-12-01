@@ -34,13 +34,18 @@ class AuthError extends Error {
   }
 }
 
-export function accountAuth(db: PrismaClient, secret: Uint8Array, mail: Mail) {
+export function accountAuth(
+  db: PrismaClient,
+  secret: Uint8Array,
+  mail: Mail,
+  requestLimit = 30,
+) {
   const router = Router();
   const dummyHash = hash(token(), 12);
   router.use(
     rateLimit({
       windowMs: 15 * 60 * 1000,
-      limit: 30,
+      limit: requestLimit,
       standardHeaders: "draft-8",
       legacyHeaders: false,
       message: { error: "rate_limited" },

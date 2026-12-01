@@ -71,6 +71,7 @@ export function progressionUi(artRoot, text, send) {
   let section;
   let job;
   let vendor;
+  let lanternLevel = HEARTHHOLD.lanternLevel;
   let portrait;
   let group = "all";
   let sort = "slot";
@@ -446,9 +447,7 @@ export function progressionUi(artRoot, text, send) {
     const entries =
       trade === "buy" ? stock.stock.map((itemId) => ({ itemId })) : data.bag;
     const price = (item) =>
-      trade === "buy"
-        ? shopPrice(item, HEARTHHOLD.lanternLevel)
-        : sellPrice(item);
+      trade === "buy" ? shopPrice(item, lanternLevel) : sellPrice(item);
     function inspect(entry) {
       const item = entry && itemFor(entry.itemId);
       if (!item) return details(panel, undefined, prompt);
@@ -505,6 +504,11 @@ export function progressionUi(artRoot, text, send) {
 
   return {
     renderJournal,
+    lantern(level) {
+      if (level === undefined || level === lanternLevel) return;
+      lanternLevel = level;
+      if (shop.open) renderShop();
+    },
     character(currentJob) {
       job = currentJob;
     },

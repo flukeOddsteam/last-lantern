@@ -18,6 +18,7 @@ const { app, auth } = createApp(db, {
   secret: config.secret,
   origin: config.clientOrigin,
   moderators: config.moderators,
+  authRateLimit: config.authRateLimit,
   async mail(email, kind, token) {
     const link = new URL(config.appUrl);
     link.hash = new URLSearchParams({ action: kind, token }).toString();

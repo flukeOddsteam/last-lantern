@@ -9,6 +9,9 @@ export function readConfig() {
     (production ? "" : randomBytes(32).toString("hex"));
   if (Buffer.byteLength(secret) < 32)
     throw new Error("ACCESS_TOKEN_SECRET must be at least 32 bytes");
+  const authRateLimit = Number(process.env.AUTH_RATE_LIMIT ?? 30);
+  if (!Number.isSafeInteger(authRateLimit) || authRateLimit < 1)
+    throw new Error("AUTH_RATE_LIMIT must be a positive integer");
   const smtpUrl = process.env.SMTP_URL;
   const smtpFrom = process.env.SMTP_FROM;
   if (production && (!smtpUrl || !smtpFrom))
@@ -21,6 +24,7 @@ export function readConfig() {
       process.env.PUBLIC_APP_URL || "http://localhost:5173/play.html",
     ),
     secret: new TextEncoder().encode(secret),
+    authRateLimit,
     moderators: new Set(
       (process.env.MODERATOR_EMAILS ?? "")
         .split(",")

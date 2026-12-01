@@ -21,6 +21,7 @@ const settingsBody = z
     language: z.enum(["en", "th"]),
     lighting: z.enum(["full", "low"]),
     effects: z.boolean(),
+    music: z.boolean().optional(),
     volume: z.number().int().min(0).max(100).optional(),
     movement: z.enum(["both", "arrows", "wasd", "custom"]),
     keyUp: key,
@@ -38,7 +39,8 @@ const settingsBody = z
       ).size === 4,
   );
 const defaults = {
-  language: "en",
+  language: "th",
+  music: true,
   lighting: "full",
   effects: true,
   movement: "both",

@@ -3,6 +3,7 @@ import {
   ART,
   ARTWORK,
   BALANCE,
+  CHAPTER,
   HEARTHHOLD,
   HEARTHHOLD_TORCHES,
   HEARTHHOLD_BUILDING_HEIGHT,
@@ -44,7 +45,7 @@ const combatPoses = [
   "death",
 ];
 const boards = [
-  ["quest", 579, 712],
+  ["quest", CHAPTER.board.x, CHAPTER.board.y],
   ["bounty", 675, 574],
   ["notice", 1005, 610],
   ["board", 720, 1240],
@@ -70,6 +71,11 @@ export function launchHub({
   onMinimap,
   onContext,
   onGuided,
+  onChapter,
+  chapterStage,
+  questGoal,
+  ember,
+  onStep,
   onMap,
   onReady,
   onLoading,
@@ -102,15 +108,26 @@ export function launchHub({
     const map = WHISPERWOOD[local.zone - 1];
     if (!map) {
       if (distance(WOOD_GATE) <= 116) return "travel";
-      return TOWNSFOLK.some(([, , x, y]) => distance({ x, y }) < 140)
-        ? "talk"
-        : undefined;
+      const npcDistance = Math.min(
+        ...TOWNSFOLK.map(([, , x, y]) => distance({ x, y })),
+      );
+      if (distance(CHAPTER.board) <= Math.min(105, npcDistance)) return "board";
+      if (distance(CHAPTER.lantern) <= Math.min(115, npcDistance))
+        return "lantern";
+      if (npcDistance < 140) return "talk";
+      return;
     }
     if (
       distance(map.west) <= 105 ||
       (local.zone < 10 && distance(map.east) <= 105)
     )
       return "travel";
+    if (
+      local.zone === 1 &&
+      chapterStage() === "oil" &&
+      distance(map.chest) <= 106
+    )
+      return "interact";
     let closest;
     let range = 107;
     for (const item of room.state.woodland?.values() ?? []) {
@@ -130,7 +147,9 @@ export function launchHub({
   function interact() {
     const local = room.state?.players?.get(room.sessionId);
     if (!local) return;
-    if (local.zone || nearbyAction(local) === "travel") {
+    const action = nearbyAction(local);
+    if (["board", "lantern"].includes(action)) return onChapter(action);
+    if (local.zone || action === "travel") {
       room.send("field", "interact");
       return;
     }
@@ -149,6 +168,12 @@ export function launchHub({
   class Plaza extends Phaser.Scene {
     preload() {
       loadCombatFx(this, artRoot);
+      this.load.spritesheet(
+        "ember",
+        new URL("chapter/ember.png", artRoot).href,
+        { frameWidth: 48, frameHeight: 48 },
+      );
+
       this.load.on("progress", onLoading);
       this.load.on("loaderror", onLoadError);
       loadWoodland(this, artRoot);
@@ -305,7 +330,8 @@ export function launchHub({
               onNearby("Move closer to interact.");
               return;
             }
-            onNearby(districtNotes[landmark.kind] || landmark.name);
+            if (landmark.kind === "lantern") onChapter("lantern");
+            else onNearby(districtNotes[landmark.kind] || landmark.name);
           });
       }
       const ringX = (HEARTHHOLD.columns * ART.tile) / 2;
@@ -324,7 +350,12 @@ export function launchHub({
         post.fillStyle(0x423041).fillRect(-7, -68, 14, 7);
       }
       for (const [id, x, y] of boards) {
-        this.add.image(x, y, `town:${id}`).setOrigin(0.5, 1).setDepth(y);
+        const board = this.add
+          .image(x, y, `town:${id}`)
+          .setOrigin(0.5, 1)
+          .setDepth(y);
+        if (id === "quest")
+          board.setInteractive().on("pointerup", () => onChapter("board"));
       }
       for (const [id, name, x, y, line] of TOWNSFOLK) {
         const person = this.add
@@ -370,6 +401,12 @@ export function launchHub({
         .setInteractive()
         .on("pointerup", () => room.send("field", "interact"));
       this.hubObjects = [...this.children.list];
+      this.ember = this.add
+        .sprite(0, 0, "ember")
+        .setScale(0.93)
+        .setVisible(false);
+      this.arrow = document.getElementById("quest-arrow");
+
       this.zone = 0;
       this.input.keyboard.on("keydown-E", (event) => {
         if (
@@ -516,6 +553,7 @@ export function launchHub({
     stopGuide() {
       if (this.waypoints) onGuided(false);
       this.waypoints = undefined;
+      this.guideGoal = undefined;
     }
 
     update(time, dt) {
@@ -553,7 +591,17 @@ export function launchHub({
       const local = snapshot.get(room.sessionId);
       if (local && local.zone !== this.zone) this.enterZone(local.zone, local);
       if (this.waypoints && local) {
-        if (dx || dy || document.querySelector("dialog[open]") || !local.hp)
+        const goal = this.guideGoal;
+        const inRange =
+          goal?.radius &&
+          Math.hypot(local.x - goal.x, local.y - goal.y) <= goal.radius;
+        if (
+          dx ||
+          dy ||
+          inRange ||
+          document.querySelector("dialog[open]") ||
+          !local.hp
+        )
           this.stopGuide();
         else {
           const arrived = ({ x, y }) =>
@@ -561,7 +609,7 @@ export function launchHub({
           while (this.waypoints.length && arrived(this.waypoints[0]))
             this.waypoints.shift();
           const waypoint = this.waypoints[0];
-          if (!waypoint || performance.now() - this.guideStarted > 35_000)
+          if (!waypoint || performance.now() - this.guideStarted > 70_000)
             this.stopGuide();
           else {
             dx =
@@ -639,6 +687,9 @@ export function launchHub({
         }
         const status = [
           local.hp,
+          local.level,
+          local.experience,
+          local.protectedUntil,
           Math.floor(local.stamina),
           Math.floor(local.mana),
           local.heat,
@@ -698,6 +749,7 @@ export function launchHub({
             : [],
           this.forest?.braziers,
           arena,
+          room.state.lanternLevel,
         );
         if (nextPhase !== shownPhase) {
           shownPhase = nextPhase;
@@ -792,6 +844,34 @@ export function launchHub({
           actors.delete(session);
         }
       this.placeLabels(playerLabels);
+      const own = local && actors.get(room.sessionId)?.sprite;
+      this.ember.setVisible(!!own && ember.present());
+      if (this.ember.visible) {
+        this.ember
+          .setPosition(own.x - 48, own.y - 63 + Math.sin(time / 270) * 4)
+          .setDepth(own.y + 2)
+          .setFrame((Math.floor(time / 145) % 4) + (ember.talking() ? 4 : 0));
+        ember.move(screenPoint(camera, this.ember.x, this.ember.y));
+        if (local.pose === "walk" && time - (this.lastStep ?? 0) >= 340) {
+          this.lastStep = time;
+          onStep();
+        }
+      }
+      const goal = questGoal();
+      this.arrow.hidden =
+        !own ||
+        !goal ||
+        !local.hp ||
+        Math.hypot(goal.x - local.x, goal.y - local.y) < 44;
+      if (!this.arrow.hidden) {
+        const origin = screenPoint(camera, own.x, own.y);
+        const target = screenPoint(camera, goal.x, goal.y);
+        this.arrow.style.left = `${Math.min(camera.width - 26, Math.max(26, target.x))}px`;
+        this.arrow.style.top = `${Math.min(camera.height - 90, Math.max(108, target.y - 28))}px`;
+        const angle = Math.atan2(target.y - origin.y, target.x - origin.x);
+        this.arrow.firstElementChild.style.transform = `rotate(${Math.PI / 2 + angle}rad)`;
+      }
+
       if (local) {
         const sprite = actors.get(room.sessionId)?.sprite;
         if (sprite)
@@ -858,9 +938,15 @@ export function launchHub({
       const local = room.state?.players?.get(room.sessionId);
       if (!scene || !local) return;
       if (!goal) return scene.stopGuide();
+      if (
+        goal.radius &&
+        Math.hypot(local.x - goal.x, local.y - goal.y) <= goal.radius
+      )
+        return scene.stopGuide();
       const path = routeTo(local, goal);
       if (!path.length) return;
       scene.waypoints = path;
+      scene.guideGoal = goal;
       scene.guideStarted = performance.now();
       onGuided(true);
     },

@@ -270,7 +270,7 @@ export function gameHud(artRoot, text, sendCombat) {
       $("world-clock").textContent =
         `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
       $("lantern-level").textContent =
-        `${text("Lantern Lv.", "ระดับโคม")} ${HEARTHHOLD.lanternLevel}`;
+        `${text("Lantern Lv.", "ระดับโคม")} ${state.lanternLevel ?? HEARTHHOLD.lanternLevel}`;
       const { width, height } = mapCanvas;
       const map = WHISPERWOOD[player.zone - 1];
       const event = map && state.woodland?.get(`${player.zone}:event`);

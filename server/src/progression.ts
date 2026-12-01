@@ -1,4 +1,12 @@
-import { BALANCE, STAT_KEYS, type Allocation } from "@last-lantern/shared";
+import {
+  BALANCE,
+  CHAPTER_ID,
+  QUEST_STAGES,
+  STAT_KEYS,
+  type Allocation,
+  type Chapter,
+} from "@last-lantern/shared";
+import { z } from "zod";
 import type { PrismaClient } from "../generated/client.js";
 import { insert, type Inventory } from "./inventory.js";
 
@@ -7,6 +15,7 @@ export type Progress = Inventory & {
   experience: number;
   allocated: Allocation;
   autoAssign: boolean;
+  chapter: Chapter;
 };
 
 function allocation(value: unknown): Allocation {
@@ -20,7 +29,22 @@ function allocation(value: unknown): Allocation {
   return result;
 }
 
+const chapterSchema = z.object({
+  stage: z.enum(QUEST_STAGES),
+  practice: z.number().int().min(0).max(15),
+  repeat: z.boolean(),
+  daily: z
+    .object({
+      day: z.number().int(),
+      kills: z.number().int(),
+      claimed: z.boolean(),
+    })
+    .optional(),
+});
+const questInclude = { where: { questId: CHAPTER_ID } };
+
 type CharacterProgress = {
+  quests: { state: unknown }[];
   level: number;
   experience: number;
   attributes: unknown;
@@ -41,6 +65,11 @@ function snapshot(saved: CharacterProgress): Progress {
       .map(({ slot, itemId, quantity }) => ({ slot, itemId, quantity })),
     equipment: saved.equipment.map(({ slot, itemId }) => ({ slot, itemId })),
     gold: saved.gold,
+    chapter: chapterSchema.safeParse(saved.quests[0]?.state).data ?? {
+      stage: "wake",
+      practice: 0,
+      repeat: true,
+    },
   };
 }
 
@@ -50,7 +79,7 @@ export function progressFor(db: PrismaClient, characterId: string) {
     const saved = await tx.character.update({
       where: { id: characterId },
       data: { gold: { increment: 0 } },
-      include: { inventory: true, equipment: true },
+      include: { inventory: true, equipment: true, quests: questInclude },
     });
     const progress = snapshot(saved);
     if (!saved.provisioned) {
@@ -78,16 +107,22 @@ export function progressFor(db: PrismaClient, characterId: string) {
 export function changeProgress<T>(
   db: PrismaClient,
   characterId: string,
-  action: (
-    progress: Progress,
-  ) => { error: string } | { value: T; items?: boolean },
+  action: (progress: Progress) =>
+    | { error: string }
+    | {
+        value: T;
+        items?: boolean;
+        quest?: boolean;
+        oil?: number;
+        donation?: number;
+      },
 ) {
   return db.$transaction(async (tx) => {
     // Lock the character row before reading or changing its item slots.
     const saved = await tx.character.update({
       where: { id: characterId },
       data: { gold: { increment: 0 } },
-      include: { inventory: true, equipment: true },
+      include: { inventory: true, equipment: true, quests: questInclude },
     });
     const progress = snapshot(saved);
     const result = action(progress);
@@ -100,8 +135,22 @@ export function changeProgress<T>(
         attributes: progress.allocated,
         autoAssign: progress.autoAssign,
         gold: progress.gold,
+        oil: result.oil,
       },
     });
+    if (result.quest)
+      await tx.questState.upsert({
+        where: { characterId_questId: { characterId, questId: CHAPTER_ID } },
+        create: { characterId, questId: CHAPTER_ID, state: progress.chapter },
+        update: { state: progress.chapter },
+      });
+    const fund = result.donation
+      ? await tx.lanternFund.upsert({
+          where: { id: 1 },
+          create: { id: 1, oil: result.donation },
+          update: { oil: { increment: result.donation } },
+        })
+      : undefined;
     if (result.items) {
       await tx.inventory.deleteMany({ where: { characterId } });
       await tx.equipment.deleteMany({ where: { characterId } });
@@ -114,6 +163,6 @@ export function changeProgress<T>(
           data: progress.equipment.map((item) => ({ ...item, characterId })),
         });
     }
-    return { progress, value: result.value };
+    return { progress, value: result.value, fund };
   });
 }

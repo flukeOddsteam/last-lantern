@@ -1,0 +1,114 @@
+.entry-language {
+  width: max-content;
+  margin-left: auto;
+  justify-items: end;
+  font-size: 13px;
+}
+.in-world #opening-dialog {
+  width: min(1120px, calc(100vw - 28px));
+  padding: 0;
+  overflow: hidden;
+  background: #141321;
+  box-shadow: 0 24px 90px #000c;
+  border-color: #b58a57;
+}
+#opening-dialog::backdrop {
+  background: #0b0914ed;
+}
+#opening-art {
+  width: 100%;
+  height: min(63dvh, 630px);
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.opening-story {
+  position: relative;
+  margin-top: -58px;
+  padding: 54px 24px 18px;
+  background: linear-gradient(transparent, #171323 65px);
+}
+.opening-story h2 {
+  font-size: clamp(17px, 3.5vw, 32px);
+}
+#opening-caption {
+  margin: 0 0 11px;
+  color: #ffeecc;
+  font-size: clamp(14px, 2.6vw, 19px);
+  min-height: 2em;
+}
+.opening-actions,
+.chapter-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#chapter-count {
+  color: #ffd595;
+  background: #181729;
+  border-radius: 11px;
+  padding: 10px;
+  display: block;
+  margin: 8px 0 12px;
+}
+#quest-arrow,
+#ember-bubble {
+  pointer-events: none;
+  position: absolute;
+  z-index: 3;
+}
+#quest-arrow {
+  color: #ffe58d;
+  transform: translate(-50%, -50%);
+  text-shadow:
+    0 2px #4e2e2f,
+    0 0 9px #fa9350;
+}
+#quest-arrow span {
+  display: block;
+  font:
+    800 28px Georgia,
+    serif;
+}
+#ember-bubble {
+  width: max-content;
+  max-width: min(248px, 85vw);
+  transform: translate(-50%, -100%);
+  border: 1px solid #e4ae6b;
+  border-radius: 15px;
+  padding: 7px 12px;
+  color: #fff2cd;
+  background: #281d30ed;
+  box-shadow: 0 4px 14px #1b1128af;
+  font-size: 13px;
+}
+#ember-bubble strong {
+  color: #ffc984;
+  display: block;
+}
+#quest-drills {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-size: 11px;
+}
+#quest-drills:empty {
+  display: none;
+}
+#quest-drills li[data-done="true"] {
+  color: #9bd2a1;
+}
+#tutorial-skip {
+  padding: 4px 8px;
+  font-size: 10px;
+  min-height: 32px;
+  margin-top: 5px;
+}
+@media (max-height: 500px) {
+  #opening-art {
+    height: 56dvh;
+  }
+  .opening-story {
+    padding-bottom: 9px;
+  }
+}

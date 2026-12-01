@@ -12,9 +12,10 @@
     "db:setup": "npm run db:setup -w server",
     "test": "npm test -w server",
     "typecheck": "npm run typecheck -w server",
-    "lint": "eslint server/src shared tools/dev.mjs tests/e2e playwright.config.ts",
-    "format:check": "prettier --check server/src server/tools shared tools/dev.mjs tests/e2e playwright.config.ts",
-    "e2e": "playwright test"
+    "lint": "eslint server/src shared tools/dev.mjs tools/balance-sim.ts tests/e2e playwright.config.ts",
+    "format:check": "prettier --check server/src server/tools shared tools/dev.mjs tools/balance-sim.ts tests/e2e playwright.config.ts",
+    "e2e": "playwright test",
+    "balance:sim": "tsx tools/balance-sim.ts"
   },
   "dependencies": {
     "@colyseus/sdk": "0.17.43",

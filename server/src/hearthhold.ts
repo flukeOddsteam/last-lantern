@@ -2,6 +2,9 @@ import { Room, ServerError, type Client } from "@colyseus/core";
 import { Encoder, MapSchema, Schema, defineTypes } from "@colyseus/schema";
 import {
   BALANCE,
+  CHAPTER,
+  dailyDate,
+  lanternTier,
   EQUIPMENT_SLOTS,
   STAT_KEYS,
   TOWNSFOLK,
@@ -35,6 +38,7 @@ import { Monster, Whisperwood, WoodlandObject } from "./whisperwood.js";
 import { PracticeEncounter } from "./encounter.js";
 import { filterChat } from "./profanity.js";
 import { buy, equip, insert, sell, take, unequip } from "./inventory.js";
+import { chapterStep, type ChapterAction } from "./chapter.js";
 import { changeProgress, progressFor, type Progress } from "./progression.js";
 import { directionFor, positionStep } from "./movement.js";
 
@@ -124,6 +128,9 @@ defineTypes(Target, {
 class HubState extends Schema {
   players = new MapSchema<Player>();
   cycle = 0;
+  lanternOil = 0;
+  questDay = dailyDate();
+  lanternLevel: number = HEARTHHOLD.lanternLevel;
   target = new Target();
   monsters = new MapSchema<Monster>();
   woodland = new MapSchema<WoodlandObject>();
@@ -131,6 +138,9 @@ class HubState extends Schema {
 defineTypes(HubState, {
   players: { map: Player },
   cycle: "uint16",
+  lanternOil: "uint32",
+  questDay: "uint32",
+  lanternLevel: "uint8",
   target: Target,
   monsters: { map: Monster },
   woodland: { map: WoodlandObject },
@@ -148,6 +158,7 @@ type Connection = {
 };
 type Input = { dx: number; dy: number; at: number };
 const current = new Map<string, Connection>();
+let donatedOil = 0;
 const savingProgress = new Map<string, Promise<void>>();
 
 export const worldPlayers = {
@@ -229,6 +240,20 @@ function nearVendor(player: Player, vendor: Vendor) {
   );
 }
 
+const chapterRequest = z.enum([
+  "opening",
+  "skip",
+  "garrick",
+  "solenne",
+  "board",
+  "daily-accept",
+  "daily-claim",
+  "lantern",
+  "donate",
+]);
+const near = (player: Player, point: { x: number; y: number }, radius = 130) =>
+  Math.hypot(player.x - point.x, player.y - point.y) <= radius;
+
 const reservation = z.object({ characterId: z.string().min(1).max(50) });
 
 export class Hearthhold extends Room<{ state: HubState }> {
@@ -236,6 +261,7 @@ export class Hearthhold extends Room<{ state: HubState }> {
   state = new HubState();
   private options!: Options;
   private forest!: Whisperwood;
+  private chapterPending = new Map<string, Set<string>>();
   private activeCommands = new Set<string>();
   private progress = new Map<string, Progress>();
   private lastInteraction = new Map<string, number>();
@@ -248,6 +274,12 @@ export class Hearthhold extends Room<{ state: HubState }> {
 
   onCreate(options: Options) {
     this.options = options;
+    void options.db.lanternFund
+      .findUnique({ where: { id: 1 } })
+      .then((fund) => {
+        donatedOil = Math.max(donatedOil, fund?.oil ?? 0);
+      })
+      .catch((error: unknown) => this.reportError(error));
     this.forest = new Whisperwood(
       this.state.monsters,
       this.state.woodland,
@@ -288,6 +320,12 @@ export class Hearthhold extends Room<{ state: HubState }> {
             this.reward(player, target);
           }
         },
+        practice: (member, mark) => {
+          const player = this.state.players.get(member.session);
+          const story = player && this.progress.get(player.id)?.chapter;
+          if (player && story?.stage === "training" && !(story.practice & mark))
+            this.chapter(player, { kind: "practice", mark });
+        },
         died: (member) => {
           const player = this.state.players.get(member.session);
           if (player) {
@@ -297,6 +335,33 @@ export class Hearthhold extends Room<{ state: HubState }> {
         },
       },
     );
+    this.onMessage("chapter", (client, payload: unknown) => {
+      const action = chapterRequest.safeParse(payload);
+      const player = this.state.players.get(client.sessionId);
+      if (!action.success || !player?.online || !player.hp) return;
+      const kind = action.data;
+      if (kind === "opening" || kind === "skip") {
+        this.chapter(player, { kind });
+        return;
+      }
+      if (player.zone) return;
+      if (kind === "garrick" || kind === "solenne") {
+        const npc = TOWNSFOLK.find(([id]) => id === kind);
+        if (npc && near(player, { x: npc[2], y: npc[3] }, 140))
+          this.chapter(player, { kind });
+      } else if (
+        kind === "board" ||
+        kind === "daily-accept" ||
+        kind === "daily-claim"
+      ) {
+        if (!near(player, CHAPTER.board, 105)) return;
+        if (kind === "board") client.send("chapter-panel", "board");
+        else this.chapter(player, { kind, day: dailyDate() });
+      } else if (near(player, CHAPTER.lantern, 115)) {
+        if (kind === "lantern") client.send("chapter-panel", "lantern");
+        else this.chapter(player, { kind });
+      }
+    });
     this.onMessage("field", (client, payload: unknown) => {
       const action = z
         .union([
@@ -314,14 +379,27 @@ export class Hearthhold extends Room<{ state: HubState }> {
       const now = Date.now();
       if (now - (this.lastInteraction.get(client.sessionId) ?? 0) < 350) return;
       this.lastInteraction.set(client.sessionId, now);
+      const zone = player.zone;
+      const stage = this.progress.get(player.id)?.chapter.stage;
       const checkpoint = player.checkpoint;
       const oil = player.oil;
       const openPost = () => {
         const menu = this.forest.postMenu(player);
-        if (menu) client.send("lantern-post", menu);
+        if (menu) {
+          client.send("lantern-post", menu);
+          if (zone === 1 && stage === "light" && menu.lit)
+            this.chapter(player, { kind: "light" });
+        }
       };
       let message;
-      if (action.data === "interact") {
+      if (
+        action.data === "interact" &&
+        zone === 1 &&
+        stage === "oil" &&
+        near(player, WHISPERWOOD[0].chest, 106)
+      ) {
+        this.chapter(player, { kind: "collect" });
+      } else if (action.data === "interact") {
         const result = this.forest.interact(player);
         if (result === "lantern-post") openPost();
         else message = result;
@@ -335,10 +413,10 @@ export class Hearthhold extends Room<{ state: HubState }> {
           : "That lantern post is unavailable.";
       }
       if (message) client.send("notice", message);
+      if (zone === 1 && player.zone === 2 && stage === "trail")
+        this.chapter(player, { kind: "trail" });
       if (checkpoint !== player.checkpoint || oil !== player.oil)
-        void this.save(player).catch((error: unknown) =>
-          this.reportError(error),
-        );
+        void this.queue(player, () => this.save(player));
       player.pose = "idle";
       this.inputs.delete(client.sessionId);
     });
@@ -371,6 +449,12 @@ export class Hearthhold extends Room<{ state: HubState }> {
     this.state.cycle = worldClock.read();
     this.clock.setInterval(() => {
       this.state.cycle = worldClock.read();
+      this.state.lanternOil = donatedOil;
+      this.state.questDay = dailyDate();
+      this.state.lanternLevel = lanternTier(
+        donatedOil,
+        HEARTHHOLD.lanternLevel,
+      ).level;
     }, 500);
     this.onMessage("move", (client, payload: unknown) => {
       const valid = inputPayload.safeParse(payload);
@@ -586,7 +670,7 @@ export class Hearthhold extends Room<{ state: HubState }> {
       if (
         player.zone ||
         Math.hypot(next.x - this.state.target.x, next.y - this.state.target.y) >
-          25
+          TRAINING.radius
       ) {
         player.x = next.x;
         player.y = next.y;
@@ -729,7 +813,7 @@ export class Hearthhold extends Room<{ state: HubState }> {
                 progress,
                 action.vendor,
                 action.itemId,
-                HEARTHHOLD.lanternLevel,
+                this.state.lanternLevel,
               );
               return error ? { error } : { value: undefined, items: true };
             }
@@ -809,18 +893,103 @@ export class Hearthhold extends Room<{ state: HubState }> {
     });
   }
 
+  private chapter(player: Player, action: ChapterAction) {
+    const owner = this.owners.get(player.session);
+    const tracked = this.progress.get(player.id)?.chapter;
+    if (!tracked) return;
+    const pending = this.chapterPending.get(player.id) ?? new Set<string>();
+    const key =
+      action.kind === "practice" ? `practice-${action.mark}` : action.kind;
+    if (pending.has(key)) return;
+    pending.add(key);
+    this.chapterPending.set(player.id, pending);
+    void this.queue(player, async () => {
+      try {
+        const result = await changeProgress(
+          this.options.db,
+          player.id,
+          (progress) => {
+            // Spatial claims must still be valid when processed.
+            if (
+              action.kind === "donate" &&
+              (current.get(owner ?? "")?.player !== player ||
+                !player.online ||
+                !player.hp ||
+                player.zone ||
+                !near(player, CHAPTER.lantern, 115))
+            )
+              return { error: "unavailable" };
+            const outcome = chapterStep(progress.chapter, action, player.oil);
+            if (!outcome) return { error: "unchanged" };
+            const before = progress.level;
+            Object.assign(
+              progress,
+              gainXp(progress.level, progress.experience, outcome.xp),
+            );
+            progress.gold += outcome.gold;
+            if (progress.autoAssign)
+              progress.allocated = autoAllocate(
+                player.job,
+                progress.level,
+                progress.allocated,
+              );
+            return {
+              value: { ...outcome, before },
+              quest: true,
+              oil: outcome.oil ? player.oil + outcome.oil : undefined,
+              donation: outcome.donation,
+            };
+          },
+        );
+        if ("error" in result || !result.value) return;
+        if (result.fund) {
+          donatedOil = Math.max(donatedOil, result.fund.oil);
+          this.state.lanternOil = donatedOil;
+          this.state.lanternLevel = lanternTier(
+            donatedOil,
+            HEARTHHOLD.lanternLevel,
+          ).level;
+        }
+        const latest = owner && current.get(owner);
+        const live = latest && latest.id === player.id ? latest.player : player;
+        live.oil += result.value.oil;
+        this.publish(player, result.progress, owner);
+        if (
+          latest &&
+          latest.id === player.id &&
+          result.progress.level > result.value.before
+        )
+          latest.room.broadcast("combat", {
+            owner: live.session,
+            zone: live.zone,
+            kind: "level-up",
+            x: live.x,
+            y: live.y,
+            level: result.progress.level,
+          });
+      } finally {
+        pending.delete(key);
+        if (!pending.size) this.chapterPending.delete(player.id);
+      }
+    });
+  }
+
   private reward(player: Player, monster: Monster) {
     const boss = monster.kind === "grandmother-bark";
     const { x, y, zone, night, level } = monster;
+    const day = dailyDate();
     const owner = this.owners.get(player.session);
     void this.queue(player, async () => {
       const result = await changeProgress(
         this.options.db,
         player.id,
         (progress) => {
+          const quest = Boolean(
+            chapterStep(progress.chapter, { kind: "kill", day }, player.oil),
+          );
           const before = progress.level;
           const xp = xpNeeded(before)
-            ? killXp(before, level, night, HEARTHHOLD.lanternLevel)
+            ? killXp(before, level, night, this.state.lanternLevel)
             : 0;
           Object.assign(progress, gainXp(before, progress.experience, xp));
           if (progress.autoAssign)
@@ -837,6 +1006,7 @@ export class Hearthhold extends Room<{ state: HubState }> {
           return {
             value: { ...loot, before, xp, collected },
             items: collected.length > 0,
+            quest,
           };
         },
       );
@@ -922,7 +1092,7 @@ export class Hearthhold extends Room<{ state: HubState }> {
         [...this.state.players.entries()].map(([session, player]) => {
           const owner = this.owners.get(session);
           if (owner && current.get(owner)?.player === player)
-            return this.save(player);
+            return this.queue(player, () => this.save(player));
         }),
       );
     } finally {
