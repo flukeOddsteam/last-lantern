@@ -112,3 +112,46 @@
     padding-bottom: 9px;
   }
 }
+
+.in-world #opening-dialog {
+  width: min(1600px, 100vw);
+  max-width: 100vw;
+  background: #081524;
+  border-color: #bc9d69;
+  border-radius: 20px;
+}
+#opening-art {
+  image-rendering: auto;
+  height: min(74dvh, 850px);
+}
+.opening-story {
+  position: static;
+  margin: 0;
+  padding: 10px 24px 16px;
+  background: #081524;
+  text-align: center;
+}
+.opening-story h2 {
+  font-family: var(--type-heading);
+  font-weight: 500;
+  margin: 0 0 6px;
+}
+.opening-actions {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+}
+.opening-actions button {
+  min-height: 48px;
+}
+@media (max-height: 520px) {
+  #opening-art {
+    height: 65dvh;
+  }
+  .opening-story {
+    padding: 5px 16px 7px;
+  }
+  #opening-caption {
+    margin-bottom: 2px;
+  }
+}

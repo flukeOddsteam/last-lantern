@@ -254,6 +254,10 @@ const chapterRequest = z.enum([
 const near = (player: Player, point: { x: number; y: number }, radius = 130) =>
   Math.hypot(player.x - point.x, player.y - point.y) <= radius;
 
+export const characterOnline = (id: string) =>
+  [...current.values()].some((entry) => entry.id === id) ||
+  savingProgress.has(id);
+
 const reservation = z.object({ characterId: z.string().min(1).max(50) });
 
 export class Hearthhold extends Room<{ state: HubState }> {

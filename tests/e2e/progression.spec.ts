@@ -1,3 +1,4 @@
+import { enterCharacter } from "./front-steps";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test, type Page } from "@playwright/test";
 import { TOWNSFOLK, WHISPERWOOD } from "@last-lantern/shared";
@@ -78,7 +79,7 @@ test("shop, equip, defeat a monster, loot, and spend level-up points", async ({
   };
   let firstJoin = true;
   const join = async (screen: Page) => {
-    await joinButton(screen).click();
+    await enterCharacter(screen, name, "Emberweaver");
     if (firstJoin) {
       await screen
         .getByRole("button", { name: "Skip opening", exact: true })

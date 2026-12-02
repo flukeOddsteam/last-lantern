@@ -23,6 +23,7 @@ const settingsBody = z
     effects: z.boolean(),
     music: z.boolean().optional(),
     volume: z.number().int().min(0).max(100).optional(),
+    uiScale: z.number().int().min(80).max(130).optional(),
     movement: z.enum(["both", "arrows", "wasd", "custom"]),
     keyUp: key,
     keyDown: key,

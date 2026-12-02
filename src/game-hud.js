@@ -9,7 +9,6 @@ import {
   xpNeeded,
 } from "@last-lantern/shared";
 import { traceWoodlandTrail } from "./scenery.js";
-import fx from "../shared/data/combat-fx.json";
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,16 +41,13 @@ export function gameHud(artRoot, text, sendCombat) {
 
   function paintButton(button, id, title, key, action, passive) {
     const art = document.createElement("span");
-    art.className = "skill-art";
+    art.className = "skill-art painted-glyph";
+    const keyArt =
+      { basic: "hud-0", magic: "hud-4", dodge: "hud-3" }[id] ?? `skill-${id}`;
     art.style.setProperty(
       "--icon",
-      `url("${new URL("combat/icons.png", artRoot)}")`,
+      `url("${new URL(`v2/${keyArt}.webp`, artRoot)}")`,
     );
-    art.style.setProperty(
-      "--small-icon",
-      `url("${new URL("combat/icons-32.png", artRoot)}")`,
-    );
-    art.style.backgroundPositionY = `${(fx.rows.indexOf(id) / (fx.rows.length - 1)) * 100}%`;
     const sweep = document.createElement("span");
     sweep.className = "cooldown-sweep";
     const count = document.createElement("span");
@@ -134,22 +130,25 @@ export function gameHud(artRoot, text, sendCombat) {
       cooldowns.set(slot, { until: performance.now() + duration, duration });
       animation ??= requestAnimationFrame(cooldownFrame);
     },
-    portrait(source) {
+    portrait(source, cropped) {
       const portrait = $("hud-portrait");
       const context = portrait.getContext("2d");
       context.clearRect(0, 0, portrait.width, portrait.height);
-      context.imageSmoothingEnabled = false;
-      context.drawImage(
-        source,
-        78,
-        44,
-        101,
-        101,
-        0,
-        0,
-        portrait.width,
-        portrait.height,
-      );
+      context.imageSmoothingEnabled = !!cropped;
+      if (cropped)
+        context.drawImage(source, 0, 0, portrait.width, portrait.height);
+      else
+        context.drawImage(
+          source,
+          78,
+          44,
+          101,
+          101,
+          0,
+          0,
+          portrait.width,
+          portrait.height,
+        );
     },
     status(player, target) {
       $("hero-name").textContent = player.name;
@@ -210,9 +209,14 @@ export function gameHud(artRoot, text, sendCombat) {
       if (target) {
         track("target-hp", target.hp, target.maxHp);
         $("target-level").textContent = `Lv. ${target.level}`;
-        const src = target.kind
-          ? `whisperwood/${target.kind}.png`
-          : "hearthhold/training-dummy.png";
+        const src =
+          target.kind === "gloam-wolf"
+            ? "v2/portrait-wolf.webp"
+            : target.kind && player.zone === 1
+              ? `v2/portrait-${target.kind === "moss-slime" ? "slime" : "twig"}.webp`
+              : target.kind
+                ? `whisperwood/${target.kind}.png`
+                : "v2/town-dummy.webp";
         if (src !== targetArt) {
           targetArt = src;
           $("target-portrait").src = new URL(src, artRoot);
@@ -287,6 +291,8 @@ export function gameHud(artRoot, text, sendCombat) {
         const next = `${label} · ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
         if (banner.textContent !== next) banner.textContent = next;
       }
+      $("map-coordinates").textContent =
+        `${Math.round(player.x / ART.tile)} · ${Math.round(player.y / ART.tile)}`;
       if ($("minimap-panel").hidden) return;
       const scale = 1 / (map ? 9 : 15);
       const x = (world) => Math.round((world - player.x) * scale + width / 2);

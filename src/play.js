@@ -2,21 +2,17 @@ import "./play.css";
 import "./world-hud.css";
 import "./progression.css";
 import "./chapter.css";
+import "./ui-kit.css";
+import "./front-end.css";
+import "./painted-hud.css";
+import { frontEnd, frontScreens } from "./front-end.js";
 import { chapterUi } from "./chapter-ui.js";
 import { worldAudio } from "./world-audio.js";
 import { Client } from "@colyseus/sdk";
-import {
-  HAIRSTYLES,
-  WHISPERWOOD,
-  PALETTE_SLOTS,
-  characterArtwork,
-  isVendor,
-} from "@last-lantern/shared";
+import { WHISPERWOOD, isVendor } from "@last-lantern/shared";
 import { progressionUi } from "./progression-ui.js";
 import { journal } from "./journal.js";
 import { gameHud } from "./game-hud.js";
-import { hairTextures } from "./hairstyles.js";
-import { recolor } from "./palette.js";
 
 const $ = (id) => document.getElementById(id);
 const api =
@@ -24,15 +20,15 @@ const api =
   `${location.protocol}//${location.hostname}:${location.port === "4180" ? "27568" : "2567"}`;
 const client = new Client(api);
 const artRoot = new URL(`${import.meta.env.BASE_URL}art/`, location.href);
-let previewRequest = 0;
 const hash = new URLSearchParams(location.hash.slice(1));
 const refreshStorageKey = "last-lantern.refresh";
+const refreshToken = () =>
+  sessionStorage.getItem(refreshStorageKey) ??
+  localStorage.getItem(refreshStorageKey);
+let rememberAccount = false;
 let accessToken;
 let room;
 let world;
-let ramp;
-let preview;
-let previewHair;
 let entryGeneration = 0;
 let refreshing;
 let moderator = false;
@@ -45,6 +41,7 @@ let settings = {
   lighting: "full",
   effects: true,
   movement: "both",
+  uiScale: Number(sessionStorage.getItem("last-lantern.ui-scale")) || 100,
 };
 const bindings = {
   keyUp: "KeyW",
@@ -104,9 +101,14 @@ function applyPreferences(result) {
   audio.settings(settings);
   localize();
 }
+let frontInitialized = false;
 function localize() {
   $("entry-language").value = settings.language;
   document.documentElement.lang = settings.language;
+  document.documentElement.style.setProperty(
+    "--ui-scale",
+    String((settings.uiScale ?? 100) / 100),
+  );
   for (const [node, en] of localized)
     node.textContent = text(en, node.dataset.th);
   const settingsLabel = text("Settings", "การตั้งค่า");
@@ -115,6 +117,7 @@ function localize() {
   $("logout").textContent = text("Sign out", "ออกจากระบบ");
   $("open-admin").hidden = !moderator;
   if (phase) setPhase(phase);
+  if (frontInitialized) front.locale();
   chapter.locale();
 }
 
@@ -124,15 +127,36 @@ function feedback(message) {
 function guarded(action) {
   return async (event) => {
     event?.preventDefault();
-    const button = event?.submitter;
+    const button =
+      event?.submitter ??
+      (event?.currentTarget instanceof HTMLButtonElement
+        ? event.currentTarget
+        : undefined);
     if (button) button.disabled = true;
     try {
       await action(event);
     } catch (error) {
       feedback(
         error instanceof Error
-          ? error.message.replaceAll("_", " ")
-          : "Request failed",
+          ? ({
+              invalid_credentials: text(
+                "Email or password is incorrect.",
+                "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
+              ),
+              name_taken: text(
+                "This character name is taken.",
+                "ชื่อตัวละครนี้ถูกใช้แล้ว",
+              ),
+              invalid_character: text(
+                "Check the character name and appearance.",
+                "ตรวจสอบชื่อและรูปลักษณ์ตัวละคร",
+              ),
+              character_online: text(
+                "Leave the world before deleting this character.",
+                "ออกจากโลกก่อนลบตัวละคร",
+              ),
+            }[error.message] ?? error.message.replaceAll("_", " "))
+          : text("Request failed", "คำขอล้มเหลว"),
       );
     } finally {
       if (button) button.disabled = false;
@@ -149,17 +173,8 @@ async function request(path, body, authed = true, retry = true) {
     method: body === undefined ? "GET" : "POST",
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (
-    result.status === 401 &&
-    authed &&
-    retry &&
-    sessionStorage.getItem(refreshStorageKey)
-  ) {
-    refreshing ??= request(
-      "auth/refresh",
-      { token: sessionStorage.getItem(refreshStorageKey) },
-      false,
-    )
+  if (result.status === 401 && authed && retry && refreshToken()) {
+    refreshing ??= request("auth/refresh", { token: refreshToken() }, false)
       .then(stash)
       .finally(() => {
         refreshing = undefined;
@@ -177,6 +192,9 @@ function stash(session) {
   accessToken = session.accessToken;
   client.auth.token = accessToken;
   sessionStorage.setItem(refreshStorageKey, session.refreshToken);
+  if (rememberAccount)
+    localStorage.setItem(refreshStorageKey, session.refreshToken);
+  else localStorage.removeItem(refreshStorageKey);
 }
 function show(id) {
   if (id !== "world-panel" && $("lantern-post-dialog").open)
@@ -189,29 +207,25 @@ function show(id) {
     if ($("journal-dialog").open) $("journal-dialog").close();
   }
   document.body.classList.toggle("in-world", id === "world-panel");
-  for (const panel of ["entry", "characters", "world-panel"])
+  for (const panel of [...frontScreens, "world-panel"])
     $(panel).hidden = panel !== id;
-  $("logout").hidden = id === "entry";
-  $("open-settings").hidden = id === "entry";
-  $("open-admin").hidden = id === "entry" || !moderator;
+  $("logout").hidden = id !== "world-panel";
+  $("open-settings").hidden = id !== "world-panel";
+  $("open-admin").hidden = id !== "world-panel" || !moderator;
+  $("settings-signout").hidden = !accessToken;
+  if (id === "title-screen" || id === "entry") audio.scene("hearthhold", "day");
+  front.screen(id);
 }
-async function roster() {
+async function roster(destination = "characters") {
+  const started = performance.now();
   const [{ characters }, preferences] = await Promise.all([
     request("characters"),
     request("settings"),
   ]);
+  const latency = performance.now() - started;
   applyPreferences(preferences);
-  $("roster").replaceChildren(
-    ...characters.map((character) => {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.textContent = `${character.name} · ${character.job}`;
-      button.onclick = guarded(() => enter(character));
-      item.append(button);
-      return item;
-    }),
-  );
-  show("characters");
+  front.roster(characters, latency);
+  show(destination);
   feedback("");
 }
 function announce(text, channel) {
@@ -331,9 +345,9 @@ async function enter(character) {
         $("talk").hidden = true;
       },
       onCombatState: hud.status,
-      onPortrait(source) {
-        hud.portrait(source);
-        progression.portrait(source);
+      onPortrait(source, cropped) {
+        hud.portrait(source, cropped);
+        progression.portrait(source, cropped);
       },
       onMinimap(local, state) {
         diary.update(local);
@@ -415,12 +429,17 @@ async function enter(character) {
           ? text(...story)
           : text(line, thaiDialogue[id] ?? line);
         $("npc-portrait").src = new URL(
-          `hearthhold/${id}-portrait.png`,
+          id === "solenne"
+            ? "v2/portrait-solenne.webp"
+            : `hearthhold/${id}-portrait.png`,
           artRoot,
         );
         $("npc-dialog").showModal();
       },
       onPhase: setPhase,
+      onStreaming: (loading) => {
+        $("loading").hidden = !loading;
+      },
       onLoading: (progress) => {
         $("loading-progress").value = progress;
       },
@@ -461,6 +480,7 @@ async function leave() {
 }
 const fields = (form) => Object.fromEntries(new FormData(form));
 $("auth").onsubmit = guarded(async (event) => {
+  rememberAccount = $("remember-account").checked;
   stash(
     await request(
       `auth/${event.submitter.value}`,
@@ -468,11 +488,12 @@ $("auth").onsubmit = guarded(async (event) => {
       false,
     ),
   );
-  await roster();
+  await roster("servers");
 });
 $("guest").onclick = guarded(async () => {
+  rememberAccount = false;
   stash(await request("auth/guest", {}, false));
-  await roster();
+  await roster("servers");
 });
 $("forgot").onclick = guarded(async () => {
   const email = $("auth").elements.email;
@@ -499,7 +520,8 @@ $("logout").onclick = guarded(async () => {
     accessToken = undefined;
     client.auth.token = undefined;
     sessionStorage.removeItem(refreshStorageKey);
-    show("entry");
+    localStorage.removeItem(refreshStorageKey);
+    show("title-screen");
     feedback("");
   }
 });
@@ -539,10 +561,27 @@ const diary = journal(
   progression,
 );
 function glyph(node, icon) {
+  const painted = {
+    potion: "hud-2",
+    bag: "hud-8",
+    map: "hud-9",
+    chat: "hud-10",
+    quest: "hud-11",
+    settings: "icon-settings",
+    talk: "hud-10",
+    target: "class-2",
+    journal: "hud-11",
+    travel: "hud-9",
+    gather: "class-4",
+    light: "class-0",
+    confirm: "class-0",
+    zoom: "hud-9",
+    interact: "hud-8",
+  }[icon];
   node.dataset.icon = icon;
   node.style.setProperty(
     "--glyph",
-    `url("${new URL(`hud/${icon}.png`, artRoot)}")`,
+    `url("${new URL(painted ? `v2/${painted}.webp` : `hud/${icon}.png`, artRoot)}")`,
   );
 }
 for (const node of document.querySelectorAll("[data-icon]"))
@@ -736,9 +775,11 @@ $("open-settings").onclick = () => {
   for (const [name, value] of Object.entries({
     ...bindings,
     volume: 70,
+    uiScale: 100,
     ...settings,
   })) {
     const field = settingsForm.elements[name];
+    if (!field) continue;
     if (typeof value === "boolean") field.checked = value;
     else field.value = value;
   }
@@ -754,14 +795,22 @@ settingsForm.onsubmit = guarded(async (event) => {
   const input = fields(form);
   entryLanguage = undefined;
   sessionStorage.removeItem("last-lantern.language");
-  applyPreferences(
-    await request("settings", {
-      ...input,
-      volume: Number(input.volume),
-      effects: form.elements.effects.checked,
-      music: form.elements.music.checked,
-    }),
-  );
+  const preferences = {
+    ...input,
+    volume: Number(input.volume),
+    uiScale: Number(input.uiScale),
+    effects: form.elements.effects.checked,
+    music: form.elements.music.checked,
+  };
+  sessionStorage.setItem("last-lantern.ui-scale", String(preferences.uiScale));
+  if (accessToken) applyPreferences(await request("settings", preferences));
+  else {
+    settings = { ...settings, ...preferences };
+    entryLanguage = preferences.language;
+    sessionStorage.setItem("last-lantern.language", entryLanguage);
+    audio.settings(settings);
+    localize();
+  }
   $("settings-dialog").close();
 });
 async function adminPlayers() {
@@ -791,109 +840,77 @@ $("admin-command").onsubmit = guarded(async (event) => {
   }
 });
 
-const shadeLabels = {
-  hair: ["Plum", "Slate", "Violet", "Sage"],
-  skin: ["Peach", "Warm", "Copper", "Umber"],
-  eyes: ["Amber", "Aqua", "Green", "Lavender"],
-  outfit: ["Ember", "Rose", "Azure", "Lilac"],
-};
-HAIRSTYLES.forEach((name, index) =>
-  $("hairstyle").add(new Option(name, index)),
-);
-for (const role of PALETTE_SLOTS) {
-  const label = document.createElement("label");
-  label.textContent = role[0].toUpperCase() + role.slice(1);
-  const select = document.createElement("select");
-  select.name = role;
-  shadeLabels[role].forEach((name, value) =>
-    select.add(new Option(name, value)),
-  );
-  label.append(select);
-  $("colors").append(label);
-}
-function appearance(form) {
-  return {
-    body: form.body,
-    hairstyle: Number(form.hairstyle),
-    ...Object.fromEntries(
-      PALETTE_SLOTS.map((role) => [role, Number(form[role])]),
-    ),
-  };
-}
-function drawPreview() {
-  if (!ramp || !preview || !previewHair) return;
-  const context = $("preview").getContext("2d", { willReadFrequently: true });
-  context.clearRect(0, 0, 256, 256);
-  const styles = appearance(fields($("create")));
-  recolor(
-    previewHair(preview, styles.hairstyle, "down", ramp.hair),
-    context,
-    styles,
-    ramp,
-  );
-}
-$("create").onchange = (event) => {
-  if (["race", "job", "body"].includes(event.target.name))
-    void guarded(loadPreview)();
-  else drawPreview();
-};
-$("create").onsubmit = guarded(async (event) => {
-  const selected = fields(event.currentTarget);
-  const { character } = await request("characters", {
-    name: selected.name,
-    race: selected.race,
-    job: selected.job,
-    appearance: appearance(selected),
-  });
-  await enter(character);
+const tips = [
+  ["Follow the lantern light home.", "แสงโคมจะนำทางเจ้ากลับบ้าน"],
+  [
+    "Lit posts make the forest safer after dusk.",
+    "จุดเสาโคมเพื่อให้ป่าปลอดภัยหลังพลบค่ำ",
+  ],
+  [
+    "Return to Elder Solenne when you need a guide.",
+    "กลับไปหาผู้อาวุโสโซเลนน์เมื่ออยากได้คำแนะนำ",
+  ],
+];
+let tipTimer;
+new MutationObserver(() => {
+  clearInterval(tipTimer);
+  if ($("loading").hidden) return;
+  let index = 0;
+  $("loading-tip").textContent = text(...tips[index]);
+  tipTimer = setInterval(() => {
+    index = (index + 1) % tips.length;
+    $("loading-tip").textContent = text(...tips[index]);
+  }, 3000);
+}).observe($("loading"), { attributes: true, attributeFilter: ["hidden"] });
+
+const front = frontEnd({
+  artRoot,
+  show,
+  text,
+  enter,
+  guarded,
+  request,
+  chime,
+  loadRoster: roster,
+  settings: () => $("open-settings").onclick(),
 });
+frontInitialized = true;
 
 async function start() {
-  const refreshToken = sessionStorage.getItem(refreshStorageKey);
+  $("loading-progress").value = 0.2;
+  const token = refreshToken();
+  const wordmark = $("title-label").querySelector("img");
+  const meadow = new Image();
+  meadow.src = new URL("v2/meadow.webp", artRoot).href;
+  await Promise.allSettled([
+    wordmark.decode(),
+    meadow.decode(),
+    document.fonts.load("500 22px Kanit", "โคม"),
+  ]);
+  $("loading-progress").value = 1;
+  $("loading").hidden = true;
+  show("title-screen");
   if (hash.get("action") === "verify" && hash.get("token")) {
+    show("entry");
     await request("auth/verify-email", { token: hash.get("token") }, false);
     history.replaceState(null, "", location.pathname);
-    feedback("Email verified.");
+    feedback(text("Email verified.", "ยืนยันอีเมลแล้ว"));
   }
-  if (hash.get("action") === "reset" && hash.get("token"))
+  if (hash.get("action") === "reset" && hash.get("token")) {
+    show("entry");
     $("reset").hidden = false;
-  else if (refreshToken) {
+  } else if (token) {
     try {
-      stash(await request("auth/refresh", { token: refreshToken }, false));
+      rememberAccount = !!localStorage.getItem(refreshStorageKey);
+      stash(await request("auth/refresh", { token }, false));
       await roster();
     } catch {
+      accessToken = undefined;
+      client.auth.token = undefined;
       sessionStorage.removeItem(refreshStorageKey);
-      show("entry");
+      localStorage.removeItem(refreshStorageKey);
+      show("title-screen");
     }
   }
-  const image = new Image();
-  await new Promise((resolve, reject) => {
-    image.onload = resolve;
-    image.onerror = reject;
-    image.src = new URL("hearthhold/hair.png", artRoot).href;
-  });
-  previewHair = hairTextures(image);
-  await loadPreview();
-}
-
-async function loadPreview() {
-  const current = ++previewRequest;
-  const { race, job, body } = fields($("create"));
-  const folder = new URL(`${characterArtwork(race, job, body)}/`, artRoot);
-  const [manifest, source] = await Promise.all([
-    fetch(new URL("sprite.json", folder)).then((result) => result.json()),
-    new Promise((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.onerror = reject;
-      image.src = new URL("idle_down.png", folder).href;
-    }),
-  ]);
-  if (current !== previewRequest) return;
-  preview = document.createElement("canvas");
-  preview.width = preview.height = 256;
-  preview.getContext("2d").drawImage(source, 0, 0, 256, 256, 0, 0, 256, 256);
-  ramp = manifest.paletteSwaps;
-  drawPreview();
 }
 void guarded(start)();

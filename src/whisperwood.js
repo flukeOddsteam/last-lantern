@@ -10,6 +10,14 @@ import {
 import { ACTOR_SCALE } from "./world-camera.js";
 import { scatterGroves, seededRandom, woodlandTrailY } from "./scenery.js";
 import { woodlandGround } from "./woodland-ground.js";
+import {
+  actorFrame,
+  contactShadow,
+  fadeCanopy,
+  forestProp,
+  frontGrove,
+  paintedForestFloor,
+} from "./painted-world.js";
 
 const boss = "grandmother-bark";
 const props = [
@@ -65,7 +73,7 @@ const readable = (key) =>
   key.replaceAll("-", " ").replace(/^./, (c) => c.toUpperCase());
 const labelStyle = {
   color: "#ffe7a4",
-  fontFamily: "system-ui",
+  fontFamily: "Lantern Sans",
   fontSize: "13px",
   stroke: "#10211c",
   strokeThickness: 4,
@@ -120,9 +128,21 @@ function art(scene, kind, x, y) {
   return scene.add.image(x, y, `wood:${kind}`).setOrigin(0.5, 1).setDepth(y);
 }
 
+const propCanopy = (kind) => kind.includes("oak") || kind === "elderwood";
+
 export function openWoodland(scene, room, zone) {
   const map = WHISPERWOOD[zone - 1];
-  const floor = woodlandGround(scene, map, zone);
+  const hd = zone === 1;
+  const floor = hd
+    ? paintedForestFloor(scene)
+    : woodlandGround(scene, map, zone);
+  const makeProp = (kind, x, y) =>
+    hd ? forestProp(scene, kind, x, y) : art(scene, kind, x, y);
+  const paintedKinds = {
+    "gloam-wolf": "wolf",
+    "moss-slime": "slime",
+    "twig-sprite": "twig",
+  };
   const objects = [];
   const braziers = zone === 10 ? arenaBraziers(scene, map, objects) : [];
   const emissives = [];
@@ -152,17 +172,21 @@ export function openWoodland(scene, room, zone) {
     }
     const stride = kind === "hedge" ? 105 : kind === "stump" ? 570 : 205;
     for (let col = 0; col < w; col += stride)
-      for (let row = 0; row < h; row += stride)
-        objects.push(
-          art(
-            scene,
-            kind,
-            x + Math.min(w / 2, stride / 2) + col + (featureRoll() - 0.5) * 24,
-            y +
-              Math.min(h, row + stride) +
-              (featureRoll() - 0.5) * (kind === "tree" ? 72 : 16),
-          ).setScale(0.88 + featureRoll() * 0.24),
+      for (let row = 0; row < h; row += stride) {
+        const item = makeProp(
+          kind,
+          x + Math.min(w / 2, stride / 2) + col + (featureRoll() - 0.5) * 24,
+          y +
+            Math.min(h, row + stride) +
+            (featureRoll() - 0.5) * (kind === "tree" ? 72 : 16),
         );
+        item.setScale(item.scaleX * (0.88 + featureRoll() * 0.24));
+        objects.push(item);
+        if (hd)
+          objects.push(
+            contactShadow(scene, item.x, item.y, item.displayWidth * 0.88),
+          );
+      }
   }
   const roll = seededRandom(7411 + zone * 1039);
   const groves = [];
@@ -191,34 +215,38 @@ export function openWoodland(scene, room, zone) {
     ...map.spawns,
     ...map.nodes,
   ];
-  objects.push(
-    ...scatterGroves(scene, groves, 1811 + zone * 233, (x, y, kind) => {
-      const tree = kind === "tree";
-      // A canopy north of the road is harmless. Keep taller props south of it
-      // farther back so they cannot hide the fighting lane.
-      const trail = y - woodlandTrailY(map, x);
-      const margin = tree && trail > 0 ? 210 : 90;
-      return (
-        forestWalkable(zone, x, y) &&
-        Math.abs(trail) > margin &&
-        protectedPoints.every(
-          (point) =>
-            Math.hypot(x - point.x, y - point.y - (tree ? 55 : 0)) >
-            (tree ? 120 : 67),
-        ) &&
-        (zone !== 10 ||
-          Math.hypot(
-            (x - map.eventPoint.x) / 530,
-            (y - map.eventPoint.y) / 420,
-          ) > 1)
-      );
-    }),
-  );
+  const canopies = hd ? frontGrove(scene, map, objects) : [];
+  if (!hd)
+    objects.push(
+      ...scatterGroves(scene, groves, 1811 + zone * 233, (x, y, kind) => {
+        const tree = kind === "tree";
+        // A canopy north of the road is harmless. Keep taller props south of it
+        // farther back so they cannot hide the fighting lane.
+        const trail = y - woodlandTrailY(map, x);
+        const margin = tree && trail > 0 ? 210 : 90;
+        return (
+          forestWalkable(zone, x, y) &&
+          Math.abs(trail) > margin &&
+          protectedPoints.every(
+            (point) =>
+              Math.hypot(x - point.x, y - point.y - (tree ? 55 : 0)) >
+              (tree ? 120 : 67),
+          ) &&
+          (zone !== 10 ||
+            Math.hypot(
+              (x - map.eventPoint.x) / 530,
+              (y - map.eventPoint.y) / 420,
+            ) > 1)
+        );
+      }),
+    );
   for (const [where, point, phrase] of [
     ["west", map.west, zone === 1 ? "Hearthhold" : WHISPERWOOD[zone - 2].name],
     ...(zone < 10 ? [["east", map.east, WHISPERWOOD[zone].name]] : []),
   ]) {
-    const arch = art(scene, "arch", point.x, point.y - 12).setScale(0.55);
+    const arch = makeProp("arch", point.x, point.y - 12);
+    if (!hd) arch.setScale(0.55);
+    else objects.push(contactShadow(scene, arch.x, arch.y, 175));
     const tag = scene.add
       .text(
         point.x,
@@ -255,6 +283,7 @@ export function openWoodland(scene, room, zone) {
       emissives.length = 0;
       const seen = new Set();
       const local = room.state.players?.get(room.sessionId);
+      for (const canopy of canopies) fadeCanopy(canopy, local);
       const add = (id, item, kind) => {
         if (
           item.zone !== zone ||
@@ -277,24 +306,34 @@ export function openWoodland(scene, room, zone) {
             (item.kind.includes("oak") || item.kind === "elderwood"
               ? "tree"
               : "mushroom");
-          const texture =
-            kind === "monster"
+          const actor = hd && kind === "monster" && paintedKinds[item.kind];
+          const texture = actor
+            ? `paint:${actor}-idle`
+            : kind === "monster"
               ? atlasKey(item.kind, 1, "down")
               : `wood:${prop}`;
-          const sprite = scene.add
-            .sprite(item.x, item.y, texture)
-            .setOrigin(
-              0.5,
-              kind === "monster"
-                ? WOODLAND_BASELINE / WHISPERWOOD_MONSTERS[item.kind].frame
-                : 1,
-            );
+          const sprite =
+            hd && kind !== "monster"
+              ? forestProp(scene, prop, item.x, item.y)
+              : scene.add
+                  .sprite(item.x, item.y, texture)
+                  .setOrigin(
+                    0.5,
+                    kind === "monster"
+                      ? WOODLAND_BASELINE /
+                          WHISPERWOOD_MONSTERS[item.kind].frame
+                      : 1,
+                  );
           if (kind === "monster")
             sprite.setScale(
               WHISPERWOOD_MONSTERS[item.kind].scale * ACTOR_SCALE,
             );
-          if (kind !== "monster")
+          if (kind !== "monster" && !hd)
             sprite.setScale(objectArt[item.kind] ? 0.72 : 0.23);
+          if (kind !== "monster" && hd && !objectArt[item.kind]) {
+            const scale = prop === "tree" ? 0.57 : 0.56;
+            sprite.setScale(sprite.scaleX * scale);
+          }
           const name = scene.add
             .text(item.x, item.y + 7, "", labelStyle)
             .setOrigin(0.5, 0);
@@ -308,8 +347,16 @@ export function openWoodland(scene, room, zone) {
                 item.kind === "post" ? "post-menu" : "interact",
               );
           });
-          const shadow =
-            kind === "monster"
+          const shadow = hd
+            ? contactShadow(
+                scene,
+                item.x,
+                item.y,
+                kind === "monster"
+                  ? ({ wolf: 100, slime: 67, twig: 75 }[actor] ?? 76)
+                  : sprite.displayWidth * 0.82,
+              )
+            : kind === "monster"
               ? scene.add.ellipse(
                   item.x,
                   item.y,
@@ -321,7 +368,7 @@ export function openWoodland(scene, room, zone) {
                   0.65,
                 )
               : undefined;
-          view = { sprite, name, shadow, pose: "", at: time };
+          view = { sprite, name, shadow, actor, pose: "", at: time };
           if (id.includes(":node-"))
             sprite
               .on("pointerover", () => {
@@ -355,6 +402,10 @@ export function openWoodland(scene, room, zone) {
             local && Math.hypot(local.x - item.x, local.y - item.y) <= 140;
           name.setVisible(item.available && (!node || view.hovered || near));
           sprite.setAlpha(item.available ? 1 : 0.22);
+          shadow?.setVisible(item.available);
+          if (hd && propCanopy(item.kind)) {
+            if (item.available) fadeCanopy(sprite, local);
+          }
           return;
         }
         shadow
@@ -373,6 +424,20 @@ export function openWoodland(scene, room, zone) {
         if (view.pose !== pose) {
           view.pose = pose;
           view.at = time;
+        }
+        if (view.actor) {
+          const running = actorFrame(
+            sprite,
+            view.actor,
+            pose,
+            item.direction,
+            time - view.at,
+            { wolf: 86, slime: 54, twig: 68 }[view.actor],
+          );
+          sprite
+            .setVisible(!item.hidden)
+            .setAlpha(!item.hp && !running ? 0 : 1);
+          return;
         }
         const { frames, fps, start } = clips[pose];
         const elapsed = Math.floor(((time - view.at) * fps) / 1000);

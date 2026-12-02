@@ -5,9 +5,6 @@ import {
   BALANCE,
   CHAPTER,
   HEARTHHOLD,
-  HEARTHHOLD_TORCHES,
-  HEARTHHOLD_BUILDING_HEIGHT,
-  isBuilding,
   TOWNSFOLK,
   TRAINING,
   WHISPERWOOD,
@@ -16,12 +13,23 @@ import {
   characterArtwork,
 } from "@last-lantern/shared";
 import { hairTextures } from "./hairstyles.js";
-import { dressHearthhold, paintHearthhold } from "./hearthhold-ground.js";
+import {
+  actorFrame,
+  contactShadow,
+  fadeCanopy,
+  lanternFlame,
+  loadPaintedWorld,
+  prop,
+  townArt,
+  townLandmark,
+  townNpc,
+} from "./painted-world.js";
 import { combatFxLayer, loadCombatFx } from "./combat-fx.js";
 import { lightingLayer } from "./lighting.js";
 import { loadWoodland, openWoodland } from "./whisperwood.js";
 import { routeTo } from "./wayfinding.js";
 import { recolor } from "./palette.js";
+import { tint } from "./painted-appearance.js";
 import {
   ACTOR_SCALE,
   PLAYER_ART_SCALE,
@@ -79,6 +87,7 @@ export function launchHub({
   onMap,
   onReady,
   onLoading,
+  onStreaming,
   onLoadError,
   onPhase,
   settings,
@@ -168,26 +177,20 @@ export function launchHub({
   class Plaza extends Phaser.Scene {
     preload() {
       loadCombatFx(this, artRoot);
-      this.load.spritesheet(
-        "ember",
-        new URL("chapter/ember.png", artRoot).href,
-        { frameWidth: 48, frameHeight: 48 },
-      );
-
+      loadPaintedWorld(this, artRoot);
       this.load.on("progress", onLoading);
       this.load.on("loaderror", onLoadError);
+    }
+
+    prepareClassic() {
+      if (this.classicLoading || this.classicReady) return;
+      this.classicLoading = true;
       loadWoodland(this, artRoot);
 
-      this.load.image(
-        "training-dummy",
-        new URL("hearthhold/training-dummy.png", artRoot).href,
-      );
       this.load.image(
         "hair-styles",
         new URL("hearthhold/hair.png", artRoot).href,
       );
-      this.load.json("terrain", new URL("plaza-64.json", artRoot).href);
-      this.load.image("tiles", new URL("plaza-64.png", artRoot).href);
       for (const set of artSets) {
         const spriteRoot = new URL(`${set}/`, artRoot);
         this.load.json(set, new URL("sprite.json", spriteRoot).href);
@@ -206,106 +209,50 @@ export function launchHub({
             );
           }
       }
-      const district = HEARTHHOLD.landmarks
-        .map(({ kind }) => kind)
-        .filter((kind) => !["lantern", "campfire"].includes(kind));
-      const sprites = [
-        ...district,
-        "palisade",
-        ...TOWNSFOLK.map(([id]) => id),
-        ...boards.map(([id]) => id),
-      ];
-      for (const id of sprites)
-        this.load.image(
-          `town:${id}`,
-          new URL(`hearthhold/${id}.png`, artRoot).href,
+      this.load.once("complete", () => {
+        this.classicLoading = false;
+        this.classicReady = true;
+        this.hairStyle = hairTextures(
+          this.textures.get("hair-styles").getSourceImage(),
         );
+        onStreaming(false);
+      });
+      onStreaming(true);
+      this.load.start();
     }
 
     create() {
       scene = this;
-      this.dummy = this.add
-        .image(TRAINING.x, TRAINING.y, "training-dummy")
-        .setOrigin(0.5, 1)
-        .setDepth(TRAINING.y)
-        .setScale(0.72)
-        .setInteractive();
+      this.dummy = prop(
+        this,
+        "town-dummy",
+        TRAINING.x,
+        TRAINING.y,
+        96,
+      ).setInteractive();
+      this.dummyShadow = contactShadow(this, TRAINING.x, TRAINING.y, 86);
       this.dummy.on("pointerup", () => room.send("combat", "basic"));
       this.dummyLabel = this.add
         .text(TRAINING.x, TRAINING.y + 8, TRAINING.name, {
           color: "#f4d79f",
-          fontFamily: "system-ui",
+          fontFamily: "Lantern Sans",
           fontSize: "13px",
           stroke: "#181019",
           strokeThickness: 4,
         })
         .setOrigin(0.5, 0)
         .setDepth(2000);
-      this.hairStyle = hairTextures(
-        this.textures.get("hair-styles").getSourceImage(),
-      );
-      const terrain = this.cache.json.get("terrain").resources;
-      const tiles = this.textures.get("tiles");
-      for (const [name, rect] of Object.entries(terrain))
-        tiles.add(name, 0, ...rect.slice(1, 5));
-      this.atlas = tiles.getSourceImage();
-      paintHearthhold(this, this.atlas, terrain);
-      dressHearthhold(this);
+      this.canopies = townArt(this);
       this.labels = [
         { tag: this.dummyLabel, x: TRAINING.x, y: TRAINING.y + 8 },
       ];
-      this.flames = [];
       for (const landmark of HEARTHHOLD.landmarks) {
-        const prop =
-          landmark.kind === "lantern"
-            ? `lantern_${HEARTHHOLD.lanternLevel}_0`
-            : landmark.kind === "campfire"
-              ? "campfire_0_0"
-              : undefined;
-        if (terrain[prop]) {
-          const frame = terrain[prop];
-          const scale = landmark.kind === "lantern" ? 1.65 : 1.35;
-          this.add
-            .image(
-              landmark.x + (frame[5] - 64) * scale,
-              landmark.y + (frame[6] - 111) * scale,
-              "tiles",
-              prop,
-            )
-            .setOrigin(0)
-            .setScale(scale)
-            .setDepth(landmark.y);
-          const prefix =
-            landmark.kind === "lantern"
-              ? `lantern_${HEARTHHOLD.lanternLevel}`
-              : "campfire_0";
-          this.flames.push({
-            landmark,
-            prefix,
-            scale,
-            sprite: this.add
-              .image(0, 0, "tiles", `${prefix}_0_glow`)
-              .setOrigin(0)
-              .setScale(scale)
-              .setDepth(landmark.y + 0.5),
-          });
-        }
-        if (!prop) {
-          const building = this.add
-            .image(landmark.x, landmark.y, `town:${landmark.kind}`)
-            .setOrigin(0.5, 1)
-            .setDepth(landmark.y);
-          const height = isBuilding(landmark.kind)
-            ? HEARTHHOLD_BUILDING_HEIGHT
-            : 92;
-          building.setDisplaySize(
-            Math.round((building.width * height) / building.height),
-            height,
-          );
-        }
+        const object = townLandmark(this, landmark);
+        if (landmark.kind !== "campfire" && landmark.kind !== "circle")
+          this.canopies.push(object);
         const labelX = landmark.x + (landmark.kind === "lantern" ? 110 : 0);
         const tag = this.add.text(labelX, landmark.y + 24, landmark.name, {
-          fontFamily: "system-ui",
+          fontFamily: "Lantern Sans",
           fontSize: "13px",
           color: "#f4e5ca",
           backgroundColor: "#27212ddb",
@@ -334,39 +281,24 @@ export function launchHub({
             else onNearby(districtNotes[landmark.kind] || landmark.name);
           });
       }
-      const ringX = (HEARTHHOLD.columns * ART.tile) / 2;
-      const ringY = (HEARTHHOLD.rows * ART.tile) / 2;
-      for (let i = 0; i < 68; i++) {
-        const angle = (i * 2 * Math.PI) / 68;
-        const x = Math.round(ringX + (ringX - 85) * Math.cos(angle));
-        const y = Math.round(ringY + (ringY - 85) * Math.sin(angle));
-        if (Math.abs(x - 980) < 130 && y > 1800) continue;
-        this.add.image(x, y, "town:palisade").setOrigin(0.5, 1).setDepth(y);
-      }
-      for (const { x, y } of HEARTHHOLD_TORCHES) {
-        const post = this.add.graphics({ x, y }).setDepth(y);
-        post.fillStyle(0x251815).fillRect(-4, -66, 8, 66);
-        post.fillStyle(0x76503a).fillRect(-2, -64, 3, 60);
-        post.fillStyle(0x423041).fillRect(-7, -68, 14, 7);
-      }
       for (const [id, x, y] of boards) {
-        const board = this.add
-          .image(x, y, `town:${id}`)
-          .setOrigin(0.5, 1)
-          .setDepth(y);
+        const board = prop(
+          this,
+          "town-board",
+          x,
+          y,
+          id === "quest" ? 96 : 79,
+          [],
+        );
         if (id === "quest")
           board.setInteractive().on("pointerup", () => onChapter("board"));
       }
       for (const [id, name, x, y, line] of TOWNSFOLK) {
-        const person = this.add
-          .image(x, y, `town:${id}`)
-          .setOrigin(0.5, 1)
-          .setDepth(y)
-          .setInteractive();
-        person.setScale(0.66);
+        const person = townNpc(this, id, x, y).setInteractive();
+        if (id === "solenne") this.solenne = person;
         const tag = this.add
           .text(x, y + 7, name, {
-            fontFamily: "system-ui",
+            fontFamily: "Lantern Sans",
             fontSize: "12px",
             color: "#ffe0a4",
             stroke: "#171019",
@@ -402,8 +334,7 @@ export function launchHub({
         .on("pointerup", () => room.send("field", "interact"));
       this.hubObjects = [...this.children.list];
       this.ember = this.add
-        .sprite(0, 0, "ember")
-        .setScale(0.93)
+        .sprite(0, 0, "paint:ember-idle", 0)
         .setVisible(false);
       this.arrow = document.getElementById("quest-arrow");
 
@@ -428,7 +359,6 @@ export function launchHub({
         this.cameras.main,
         document.getElementById("game"),
       );
-      this.terrain = terrain;
       this.lastInput = "";
       this.lastSent = 0;
       this.cameras.main.centerOn(HEARTHHOLD.spawn.x, HEARTHHOLD.spawn.y);
@@ -447,6 +377,7 @@ export function launchHub({
       for (const actor of actors.values()) {
         actor.sprite.destroy();
         actor.name.destroy();
+        actor.shadow?.destroy();
       }
       actors.clear();
       effects.clear();
@@ -550,6 +481,42 @@ export function launchHub({
       return key;
     }
 
+    paintAppearance(sprite, colors) {
+      const { hair, skin, eyes, outfit, face, body } = colors;
+      const width = sprite.displayWidth * (body === "B" ? 1.065 : 1);
+      const height = sprite.displayHeight;
+      if (!(hair || skin || eyes || outfit || face)) {
+        if (body === "B") sprite.setDisplaySize(width, height);
+        return;
+      }
+      const key = `${sprite.texture.key}:${sprite.frame.name}:${hair}:${skin}:${eyes}:${outfit}:${face ?? 0}`;
+      if (!this.textures.exists(key)) {
+        if (!this.paintSurface) {
+          this.paintSurface = document.createElement("canvas");
+          this.paintSurface.width = this.paintSurface.height = 512;
+        }
+        const canvas = this.paintSurface;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const { cutX, cutY, cutWidth, cutHeight } = sprite.frame;
+        ctx.clearRect(0, 0, 512, 512);
+        ctx.drawImage(
+          sprite.texture.getSourceImage(),
+          cutX,
+          cutY,
+          cutWidth,
+          cutHeight,
+          0,
+          0,
+          512,
+          512,
+        );
+        tint(ctx, colors);
+        const texture = this.textures.createCanvas(key, 192, 192);
+        texture.getContext().drawImage(canvas, 0, 0, 192, 192);
+        texture.refresh();
+      }
+      sprite.setTexture(key).setDisplaySize(width, height);
+    }
     stopGuide() {
       if (this.waypoints) onGuided(false);
       this.waypoints = undefined;
@@ -576,20 +543,18 @@ export function launchHub({
         active("D", "RIGHT", "keyRight") - active("A", "LEFT", "keyLeft");
       let dy =
         touch.dy || active("S", "DOWN", "keyDown") - active("W", "UP", "keyUp");
-      const emissives = [];
-      for (const { landmark, prefix, sprite, scale } of this.flames) {
-        const key = `${prefix}_${Math.floor(time / 130) % 6}_glow`;
-        const rect = this.terrain[key];
-        if (!rect) continue;
-        const x = landmark.x + (rect[5] - 64) * scale;
-        const y = landmark.y + (rect[6] - 111) * scale;
-        sprite.setFrame(key).setPosition(x, y);
-        emissives.push({ atlas: this.atlas, rect, x, y, scale });
-      }
       const snapshot = room.state?.players;
       if (!snapshot) return;
       const local = snapshot.get(room.sessionId);
+      if (local && local.zone > 1 && !this.classicReady) {
+        this.prepareClassic();
+        return;
+      }
       if (local && local.zone !== this.zone) this.enterZone(local.zone, local);
+      if (!this.zone) {
+        for (const canopy of this.canopies) fadeCanopy(canopy, local);
+        actorFrame(this.solenne, "solenne", "idle", "down", time, 100);
+      }
       if (this.waypoints && local) {
         const goal = this.guideGoal;
         const inRange =
@@ -643,6 +608,9 @@ export function launchHub({
           .setPosition(target.x, target.y)
           .setDepth(target.y)
           .setAlpha(target.hp ? 1 : 0.32);
+        this.dummyShadow
+          .setPosition(target.x, target.y + 2)
+          .setDepth(target.y - 0.5);
         this.labels[0].x = target.x;
         this.labels[0].y = target.y + 8;
       }
@@ -717,7 +685,7 @@ export function launchHub({
           room.state.cycle ?? 120,
           snapshot.get(room.sessionId),
           settings().lighting,
-          [...emissives, ...(this.forest?.emissives ?? [])],
+          this.forest?.emissives ?? [],
           Math.floor(time / 130) % 3,
           this.zone
             ? [...(room.state.woodland?.values() ?? [])]
@@ -750,6 +718,9 @@ export function launchHub({
           this.forest?.braziers,
           arena,
           room.state.lanternLevel,
+          this.zone <= 1
+            ? { zone: this.zone, lantern: lanternFlame, time }
+            : undefined,
         );
         if (nextPhase !== shownPhase) {
           shownPhase = nextPhase;
@@ -766,24 +737,43 @@ export function launchHub({
         const colors = actor?.colors ?? JSON.parse(player.colors);
         const set = characterArtwork(player.race, player.job, colors.body);
         const manifest = this.cache.json.get(set);
+        const hd = this.zone <= 1;
+        const design = player.job === "Emberweaver" ? "mage" : "player";
         if (!actor) {
           const sprite = this.add
-            .sprite(player.x, player.y, `${set}:idle_down`, 0)
+            .sprite(
+              player.x,
+              player.y,
+              hd ? `paint:${design}-idle` : `${set}:idle_down`,
+              0,
+            )
             .setOrigin(0.5, ART.footBaseline / ART.frame)
             .setScale(ACTOR_SCALE);
           const name = this.add
             .text(player.x, player.y - 104, player.name, {
-              fontFamily: "system-ui",
+              fontFamily: "Lantern Sans",
               fontSize: "14px",
               color: session === room.sessionId ? "#ffd68a" : "#f2e9dc",
               stroke: "#15131c",
               strokeThickness: 4,
             })
             .setOrigin(0.5, 1);
-          actor = { sprite, name, colors };
+          actor = {
+            sprite,
+            name,
+            colors,
+            shadow: hd
+              ? contactShadow(this, player.x, player.y, 92)
+              : undefined,
+          };
           actors.set(session, actor);
 
-          if (session === room.sessionId) {
+          if (session === room.sessionId && hd) {
+            onPortrait(
+              this.textures.get(`paint:portrait-${design}`).getSourceImage(),
+              true,
+            );
+          } else if (session === room.sessionId) {
             const portrait = this.variant(
               `${set}:idle_down`,
               colors,
@@ -808,18 +798,26 @@ export function launchHub({
             : player.name,
         );
         sprite.setDepth(sprite.y);
+        actor.shadow
+          ?.setPosition(sprite.x, sprite.y + 2)
+          .setDepth(sprite.y - 0.5);
         if (stopped) {
           actor.poseAt += dt;
           continue;
         }
         name.setDepth(2000 + sprite.y);
-        const style = manifest.clips[player.pose] ? player.pose : "idle";
-        const clip = manifest.clips[style];
         if (actor.pose !== player.pose) {
           actor.pose = player.pose;
           actor.poseAt = time;
         }
         const age = time - actor.poseAt;
+        if (hd) {
+          actorFrame(sprite, design, player.pose, player.direction, age, 102);
+          this.paintAppearance(sprite, actor.colors);
+          continue;
+        }
+        const style = manifest.clips[player.pose] ? player.pose : "idle";
+        const clip = manifest.clips[style];
         const frame = combatPoses.includes(player.pose)
           ? Math.min(clip.frames - 1, Math.floor((age * clip.fps) / 1000))
           : Math.floor((time * clip.fps) / 1000) % clip.frames;
@@ -841,6 +839,7 @@ export function launchHub({
         ) {
           actor.sprite.destroy();
           actor.name.destroy();
+          actor.shadow?.destroy();
           actors.delete(session);
         }
       this.placeLabels(playerLabels);
@@ -849,8 +848,8 @@ export function launchHub({
       if (this.ember.visible) {
         this.ember
           .setPosition(own.x - 48, own.y - 63 + Math.sin(time / 270) * 4)
-          .setDepth(own.y + 2)
-          .setFrame((Math.floor(time / 145) % 4) + (ember.talking() ? 4 : 0));
+          .setDepth(own.y + 2);
+        actorFrame(this.ember, "ember", "idle", "down", time, 32);
         ember.move(screenPoint(camera, this.ember.x, this.ember.y));
         if (local.pose === "walk" && time - (this.lastStep ?? 0) >= 340) {
           this.lastStep = time;
@@ -880,10 +879,13 @@ export function launchHub({
             screenPoint(camera, sprite.x, sprite.y),
           );
       }
-      effects.draw(this.cameras.main, (id) =>
-        id === TRAINING.id
-          ? this.dummy
-          : (actors.get(id)?.sprite ?? this.forest?.creature(id)),
+      effects.draw(
+        this.cameras.main,
+        (id) =>
+          id === TRAINING.id
+            ? this.dummy
+            : (actors.get(id)?.sprite ?? this.forest?.creature(id)),
+        this.zone <= 1,
       );
       if (present !== lastPresence) {
         lastPresence = present;
@@ -898,13 +900,13 @@ export function launchHub({
     parent,
     width: parent.clientWidth,
     height: parent.clientHeight,
-    pixelArt: true,
+    pixelArt: false,
     roundPixels: true,
-    backgroundColor: "#211e2b",
+    backgroundColor: "#1d2f40",
     scale: { mode: Phaser.Scale.RESIZE },
     scene: Plaza,
     input: { windowEvents: false },
-    render: { antialias: false },
+    render: { antialias: true },
   });
   return {
     combatEffect(event) {

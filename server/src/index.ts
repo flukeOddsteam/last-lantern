@@ -5,7 +5,7 @@ import { WebSocketTransport } from "@colyseus/ws-transport";
 import nodemailer from "nodemailer";
 import pino from "pino";
 import { createApp } from "./app.js";
-import { Hearthhold } from "./hearthhold.js";
+import { Hearthhold, characterOnline } from "./hearthhold.js";
 import { readConfig } from "./config.js";
 
 const config = readConfig();
@@ -15,6 +15,7 @@ const smtp = config.smtpUrl
   ? nodemailer.createTransport(config.smtpUrl)
   : undefined;
 const { app, auth } = createApp(db, {
+  characterOnline,
   secret: config.secret,
   origin: config.clientOrigin,
   moderators: config.moderators,

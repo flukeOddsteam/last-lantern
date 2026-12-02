@@ -15,11 +15,8 @@ button{cursor:pointer}
 button:hover,:focus-visible{border-color:#e6ad68}
 fieldset{margin:0 0 10px;border:1px solid #665060;border-radius:5px}
 .actions,.world-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-.creator{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.creator canvas{image-rendering:pixelated;background:#352936;display:block;margin:auto;max-width:100%;height:auto}
-.creator p,#feedback{color:#d9c4ad}
 #game{border:1px solid #665060;overflow:hidden;max-height:520px}
-#game canvas{display:block;image-rendering:pixelated}
+#game canvas{display:block;image-rendering:auto}
 #messages{list-style:none;margin:8px 0;padding:8px 12px;background:#211e2b;border:1px solid #4f404b;max-height:110px;overflow:auto}
 #messages:empty{display:none}
 #chat{display:flex;flex-wrap:wrap;gap:6px}
@@ -34,11 +31,8 @@ dialog::backdrop{background:#100d16a0}
 .toggle{display:flex;align-items:center;gap:8px}
 
 .dialogue{display:flex;align-items:center;gap:10px}
-.dialogue img{object-fit:contain;image-rendering:pixelated;max-width:40%;height:auto}
+.dialogue img{object-fit:contain;image-rendering:auto;max-width:40%;height:auto}
 
-.title-art{padding:26px 22px;background:linear-gradient(90deg,#211e2b 36%,#211e2b50),url("/art/hearthhold/guild.png") no-repeat right 12px center;background-size:auto,165px;border-bottom:1px solid #665060;margin-bottom:18px}
-.title-art h1{font-size:clamp(2.3rem,6vw,3.6rem);margin:0}
-.title-art p{color:#efbb84;margin:6px 0}
 .loading{position:fixed;inset:0;z-index:300;display:grid;place-content:center;text-align:center;background:#15131cf5}
 .loading progress{width:min(330px,76vw);accent-color:#e6ad68}
 #keybindings label{display:inline-grid;width:48%}

@@ -1,0 +1,154 @@
+.in-world,
+.in-world #world-panel {
+  font-family: var(--type-body);
+}
+#world-panel {
+  --ivory: #edf6fe;
+  --gold: #dfb97d;
+}
+#world-panel .hud-frame {
+  background: linear-gradient(155deg, #2a4d6ae8, #0b2038e8);
+  border-color: #c8a878b3;
+  box-shadow:
+    inset 0 0 0 2px #fae0b924,
+    0 9px 26px #10243e67;
+  backdrop-filter: blur(7px);
+}
+#world-panel .map-frame:has(#minimap-panel:not([hidden])) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  width: clamp(133px, 11vw, 210px);
+  justify-items: center;
+}
+#minimap {
+  border-radius: 50%;
+  max-width: 100%;
+  border: 3px solid #d2ad75;
+  outline: 2px solid #213b51;
+  box-shadow: 0 4px 14px #101e37ae;
+}
+#map-name,
+.map-clock {
+  text-shadow:
+    0 1px 4px #071422,
+    0 1px 3px #071422;
+}
+.map-clock {
+  gap: 8px;
+}
+#world-panel .portrait-ring {
+  background: #243955 url("/art/v2/portrait-ring.webp") center/100% 100%
+    no-repeat;
+  padding: 13%;
+}
+#world-panel #hud-portrait,
+#world-panel #target-portrait,
+.in-world .dialogue img {
+  image-rendering: auto;
+}
+#world-panel .portrait-ring {
+  padding: 10px;
+}
+#world-panel .resource {
+  grid-template-columns: 24px 1fr 48px;
+}
+#world-panel .resource progress {
+  height: 9px;
+  border-color: #b39b66;
+  border-width: 1px;
+  background: #112031;
+}
+#world-panel .hero-frame {
+  padding-block: 8px;
+}
+.hotbar button,
+#world-panel button[data-icon] {
+  background-color: #1b3b58;
+}
+.hotbar button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("/art/v2/action-ring.webp") center/100% 100%;
+  pointer-events: none;
+}
+.hotbar button:has(.painted-glyph) .skill-art {
+  inset: 17%;
+  background-size: 100% 100%;
+  image-rendering: auto;
+}
+#world-panel .map-tools button,
+#world-panel .quick-tools button {
+  border-color: #bf9d66;
+}
+#world-panel .world-hud {
+  background: linear-gradient(#234360d9, #101f39d9);
+}
+#world-panel .hotbar #attack {
+  border-color: #f6ce8a;
+}
+#world-panel .hotbar button:hover,
+#world-panel .hotbar button:focus-visible {
+  box-shadow: 0 0 13px #edc487a8;
+}
+#world-panel .hero-frame,
+#world-panel #target-frame,
+#world-panel #quest-toggle {
+  font-family: var(--type-heading);
+}
+.in-world dialog h2 {
+  font: 500 clamp(21px, 2vw, 31px) var(--type-heading);
+  color: #edf6fe;
+}
+.in-world dialog:not(#opening-dialog) button {
+  background-color: #294d70;
+  background-image: none;
+  color: #f3f9ff;
+  border-color: #a8895c;
+}
+.in-world dialog:not(#opening-dialog) button[data-icon] {
+  background-image: var(--glyph);
+}
+#world-panel #joystick {
+  background: radial-gradient(#477a9d68, #122743a8);
+  border-color: #d1ae79;
+}
+#world-panel #joystick-knob {
+  background: radial-gradient(circle at 37% 30%, #6996bb, #203c66 75%);
+  border: 2px solid #cda469;
+}
+#world-panel #map-coordinates {
+  font-size: 10px;
+  color: #fff;
+  text-shadow: 0 2px 5px #071422;
+}
+@media (pointer: coarse), (max-width: 900px) {
+  #world-panel .hotbar {
+    --skill: 48px;
+  }
+  #world-panel .hotbar :is(#dodge, #potion, #target-lock),
+  #world-panel button:is(#quest-toggle, #map-toggle, #chat-toggle) {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
+
+#minimap {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+#world-panel
+  :is(
+    .hero-frame,
+    .map-frame,
+    #target-frame,
+    #quest-tracker,
+    .world-hud,
+    .hotbar
+  ) {
+  zoom: var(--ui-scale);
+}

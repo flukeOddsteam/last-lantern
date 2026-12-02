@@ -58,3 +58,13 @@ Whisperwood’s nine actor designs now have generated frame-by-frame move-sets. 
 ## Style v2 motion sheets
 
 [Lanternguard idle](docs/art/style-v2/lanternguard-idle-cels.webp) · [Lanternguard run](docs/art/style-v2/lanternguard-run-cels.webp) · [Gloam Wolf run](docs/art/style-v2/gloam-wolf-run-cels.webp) · [Gloam Wolf attack](docs/art/style-v2/gloam-wolf-attack-cels.webp)
+
+
+## Style v2 vertical slice motion
+
+- Lanternguard · [Attack](docs/art/style-v2/player-attack-cels.webp) · [Hit](docs/art/style-v2/player-hit-cels.webp) · [Death](docs/art/style-v2/player-death-cels.webp) · [Rear idle](docs/art/style-v2/player-idle-back-cels.webp) · [Rear run](docs/art/style-v2/player-run-back-cels.webp)
+- Gloam Wolf · [Idle](docs/art/style-v2/wolf-idle-cels.webp) · [Hit](docs/art/style-v2/wolf-hit-cels.webp) · [Death](docs/art/style-v2/wolf-death-cels.webp) · [Rear idle](docs/art/style-v2/wolf-idle-back-cels.webp) · [Rear run](docs/art/style-v2/wolf-run-back-cels.webp)
+- Elder Solenne · [Idle](docs/art/style-v2/solenne-idle-cels.webp)
+- Emberweaver · [Idle](docs/art/style-v2/mage-idle-cels.webp) · [Run](docs/art/style-v2/mage-run-cels.webp) · [Cast](docs/art/style-v2/mage-attack-cels.webp) · [Hit](docs/art/style-v2/mage-hit-cels.webp) · [Death](docs/art/style-v2/mage-death-cels.webp)
+- Supporting actors · [Ember](docs/art/style-v2/ember-idle-cels.webp) · Moss Slime [idle](docs/art/style-v2/slime-idle-cels.webp) and [move](docs/art/style-v2/slime-run-cels.webp) · Twig Sprite [idle](docs/art/style-v2/twig-idle-cels.webp) and [move](docs/art/style-v2/twig-run-cels.webp)
+- [Loop previews](docs/art/previews/vertical-slice-v2/)

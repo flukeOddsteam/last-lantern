@@ -1,3 +1,4 @@
+import { openLogin, openCreator } from "./front-steps";
 import { mkdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { CHAPTER } from "@last-lantern/shared";
@@ -38,12 +39,11 @@ async function setPhase(request: APIRequestContext, phase: "day" | "night") {
 }
 
 async function start(page: Page, locale: "en" | "th") {
-  await page.goto("/play.html");
+  await openLogin(page, "th");
   await expect(page.locator("html")).toHaveAttribute("lang", "th");
   if (locale === "en") await page.locator("#entry-language").selectOption("en");
   await page.locator("#guest").click();
-  if (locale === "th")
-    await page.locator("#create [name=job]").selectOption("Emberweaver");
+  await openCreator(page, locale === "th" ? "Emberweaver" : "Lanternguard");
   await page
     .locator("#create [name=name]")
     .fill(`Wick ${Date.now().toString(36)}`);
@@ -206,6 +206,7 @@ test("Chapter One guides a new Wick from the campfire to level five", async ({
     db.close();
   }
   await resume.click();
+  await page.locator("#enter-character").click();
   await expect(page.locator("#hero-level")).toHaveText("5");
   await expect(objective).toContainText("Whisperwood 1-2");
   await page.getByRole("button", { name: "Daily quests", exact: true }).click();
@@ -240,7 +241,7 @@ test("phone starts in Thai with readable opening and Ember prompts", async ({
         path: "docs/screenshots/chapter-opening-phone.png",
         animations: "disabled",
       });
-    await opening.getByRole("button", { name: "ข้ามบทนำ" }).tap();
+    await opening.getByRole("button", { name: "แตะเพื่อข้าม" }).tap();
     await expect(page.locator("#ember-bubble")).toContainText("ข้าคือเอมเบอร์");
     await expect(page.locator("#quest-arrow")).toBeVisible();
     await expect(
