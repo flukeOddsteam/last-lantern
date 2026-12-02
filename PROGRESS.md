@@ -53,3 +53,4 @@ Owner approved Phase 0. PR #1 merged into main at `9ce3d45`.
 ## Style v2 · Awaiting owner approval
 
 - Spec 11 style test · HD painted Lanternguard, Elder Solenne, and Gloam Wolf studies, four frame-by-frame GIFs, Hearthhold day and night plaza mockups, and a desktop and phone HUD with painted UI assets. [Review package](docs/art/style-v2/)
+- Spec 12 UI test · Painted Thai-first title, login, character select, all six base classes, creation and wardrobe mocks, plus landscape phone select and a frosted and midnight glass UI kit. [Front-end review package](docs/art/style-v2/#front-end-ui)
