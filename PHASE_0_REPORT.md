@@ -54,3 +54,7 @@ Whisperwood’s nine actor designs now have generated frame-by-frame move-sets. 
 ## Chapter 1 art
 
 [Opening storyboard](docs/art/chapter/opening-board.webp) · [Ember key frames](docs/art/chapter/ember-keyframes.png) · [Runtime sheet](docs/art/chapter/ember.png) · [Float clip](docs/art/previews/ember-float.gif) · [Talk clip](docs/art/previews/ember-talk.gif)
+
+## Style v2 motion sheets
+
+[Lanternguard idle](docs/art/style-v2/lanternguard-idle-cels.webp) · [Lanternguard run](docs/art/style-v2/lanternguard-run-cels.webp) · [Gloam Wolf run](docs/art/style-v2/gloam-wolf-run-cels.webp) · [Gloam Wolf attack](docs/art/style-v2/gloam-wolf-attack-cels.webp)
