@@ -1,4 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  openLogin,
+  openCreator,
+  wardrobeOption,
+  enterCharacter,
+} from "./front-steps";
 import { DatabaseSync } from "node:sqlite";
 import {
   BALANCE,
@@ -18,8 +24,9 @@ async function approachSolenne(page: Page) {
   await page.keyboard.up("ArrowLeft");
 }
 async function create(page: Page, name: string) {
+  await openCreator(page);
   await page.locator("#create [name=name]").fill(name);
-  await page.locator("#create [name=hair]").selectOption("2");
+  await wardrobeOption(page, "hair", 2);
   await page.getByRole("button", { name: "Create and enter" }).click();
   await skipOpening(page);
   await expect(
@@ -34,10 +41,7 @@ test("register, create, move, see another player and chat in Hearthhold", async 
   request,
 }) => {
   const stamp = Date.now().toString(36);
-  await page.goto("/play.html?lang=en");
-  await expect(
-    page.getByRole("heading", { name: "Last Lantern" }),
-  ).toBeVisible();
+  await openLogin(page);
   await page.locator("#auth [name=email]").fill(`lantern-${stamp}@example.com`);
   await page.locator("#auth [name=password]").fill("test-passphrase");
   const account = page.waitForResponse((response) =>
@@ -45,10 +49,11 @@ test("register, create, move, see another player and chat in Hearthhold", async 
   );
   await page.getByRole("button", { name: "Create account" }).click();
   const { accessToken } = await (await account).json();
+  await openCreator(page, "Emberweaver");
+  await page.locator("#appearance-tabs button").nth(0).click();
   await page.locator("#create [name=race]").selectOption("Human");
-  await page.locator("#create [name=job]").selectOption("Emberweaver");
   await page.locator("#create [name=body]").selectOption("B");
-  await page.locator("#create [name=hairstyle]").selectOption("3");
+  await wardrobeOption(page, "hairstyle", 3);
   const preview = page.locator("#preview");
   const pixels = () =>
     preview.evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
@@ -64,10 +69,10 @@ test("register, create, move, see another player and chat in Hearthhold", async 
     .toBe(true);
   for (const material of ["hair", "skin", "eyes", "outfit"]) {
     const before = await pixels();
-    await page.locator(`#create [name=${material}]`).selectOption("1");
+    await wardrobeOption(page, material, 1);
     await expect.poll(pixels).not.toBe(before);
   }
-  await page.route("**/plaza-64.json", async (route) => {
+  await page.route("**/v2/hearth-ground-0.webp", async (route) => {
     await expect(page.locator("#loading")).toBeVisible();
     await route.continue();
   });
@@ -77,7 +82,7 @@ test("register, create, move, see another player and chat in Hearthhold", async 
   await expect(page.locator("#npc-name")).toHaveText("Elder Solenne");
   await expect(page.locator("#npc-portrait")).toHaveAttribute(
     "src",
-    /solenne-portrait/,
+    /portrait-solenne/,
   );
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.locator("#loading")).toBeHidden();
@@ -105,7 +110,7 @@ test("register, create, move, see another player and chat in Hearthhold", async 
   const context = await browser.newContext();
   try {
     const other = await context.newPage();
-    await other.goto("/play.html?lang=en");
+    await openLogin(other);
     await other.getByRole("button", { name: "Continue as guest" }).click();
     await create(other, `Guest ${stamp}`);
     await expect(page.locator("#game")).toHaveAttribute(
@@ -117,9 +122,18 @@ test("register, create, move, see another player and chat in Hearthhold", async 
       "Hearthhold · 2 online",
     );
 
+    await page.bringToFront();
+    const xTile = async () =>
+      Number(
+        (await page.locator("#map-coordinates").textContent())?.split(" · ")[0],
+      );
+    const beforeMovement = await xTile();
     await page.keyboard.down("l");
-    await page.waitForTimeout(500);
-    await page.keyboard.up("l");
+    try {
+      await expect.poll(xTile).toBeGreaterThan(beforeMovement + 1);
+    } finally {
+      await page.keyboard.up("l");
+    }
     await page
       .getByRole("textbox", { name: "Message" })
       .fill("The lantern is lit. SHIT! สัส");
@@ -151,7 +165,7 @@ test("register, create, move, see another player and chat in Hearthhold", async 
         });
         return characters[0].x;
       })
-      .toBeGreaterThan(832);
+      .toBeGreaterThan(beforeMovement * 64);
   } finally {
     await context.close();
   }
@@ -183,7 +197,7 @@ test("a dropped socket reconnects and a duplicate sign-in replaces the live play
         ?.close(4010, "Restart during test");
     });
   });
-  await page.goto("/play.html?lang=en");
+  await openLogin(page);
   await page.locator("#auth [name=email]").fill(email);
   await page.locator("#auth [name=password]").fill("test-passphrase");
   await page.getByRole("button", { name: "Create account" }).click();
@@ -199,11 +213,13 @@ test("a dropped socket reconnects and a duplicate sign-in replaces the live play
   const replacement = await browser.newContext();
   try {
     const other = await replacement.newPage();
-    await other.goto("/play.html?lang=en");
+    await openLogin(other);
     await other.locator("#auth [name=email]").fill(email);
     await other.locator("#auth [name=password]").fill("test-passphrase");
-    await other.getByRole("button", { name: "Sign in", exact: true }).click();
-    await other.getByRole("button", { name: `${name} · Lanternguard` }).click();
+    await other
+      .getByRole("button", { name: "Sign in with email", exact: true })
+      .click();
+    await enterCharacter(other, name, "Lanternguard");
     await expect(other.locator("#game")).toHaveAttribute(
       "aria-label",
       "Hearthhold · 1 online",
@@ -224,7 +240,7 @@ test("landscape touch client enters the hub with a native-resolution canvas", as
   });
   try {
     const page = await context.newPage();
-    await page.goto("/play.html?lang=en");
+    await openLogin(page);
     await page.getByRole("button", { name: "Continue as guest" }).tap();
     await create(page, `Wick ${Date.now().toString(36)}`);
     await expect(
@@ -305,10 +321,10 @@ test("both starter classes can use server-authoritative training combat", async 
   browser,
 }) => {
   const stamp = Date.now().toString(36);
-  await page.goto("/play.html?lang=en");
+  await openLogin(page);
   await page.getByRole("button", { name: "Continue as guest" }).click();
+  await openCreator(page, "Emberweaver");
   await page.locator("#create [name=name]").fill(`Ember ${stamp}`);
-  await page.locator("#create [name=job]").selectOption("Emberweaver");
   await page.getByRole("button", { name: "Create and enter" }).click();
   await skipOpening(page);
   const trainingTarget = page.locator("#training-health");
@@ -343,8 +359,9 @@ test("both starter classes can use server-authoritative training combat", async 
   const friend = await browser.newContext();
   try {
     const second = await friend.newPage();
-    await second.goto("/play.html?lang=en");
+    await openLogin(second);
     await second.getByRole("button", { name: "Continue as guest" }).click();
+    await openCreator(second);
     await second.locator("#create [name=name]").fill(`Guard ${stamp}`);
     await second.getByRole("button", { name: "Create and enter" }).click();
     await skipOpening(second);
@@ -436,7 +453,7 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
     refreshToken,
   );
   await page.goto("/play.html?lang=en");
-  await page.getByRole("button", { name: `${name} · Emberweaver` }).click();
+  await enterCharacter(page, name, "Emberweaver");
   await skipOpening(page);
   await expect(page.locator("#loading")).toBeHidden();
   await phase("day");
@@ -463,7 +480,7 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
     } finally {
       db.close();
     }
-    await page.getByRole("button", { name: `${name} · Emberweaver` }).click();
+    await enterCharacter(page, name, "Emberweaver");
     await expect(page.locator("#loading")).toBeHidden();
     await expect(
       page.getByRole("button", { name: "Travel", exact: true }),
@@ -534,7 +551,7 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
     } finally {
       db.close();
     }
-    await page.getByRole("button", { name: `${name} · Emberweaver` }).click();
+    await enterCharacter(page, name, "Emberweaver");
     await expect(page.locator("#map-name")).toHaveText("1-10 · Elder Stump");
     await expect(page.locator("#training-health")).toContainText(
       "Grandmother Bark",
@@ -600,9 +617,7 @@ test("enter Whisperwood and cast at its monsters in daylight and darkness", asyn
       );
       const handset = await phone.newPage();
       await handset.goto("/play.html?lang=en");
-      await handset
-        .getByRole("button", { name: `${name} · Emberweaver` })
-        .click();
+      await enterCharacter(handset, name, "Emberweaver");
       await expect(
         handset.getByRole("group", { name: "Movement joystick" }),
       ).toBeVisible();

@@ -1,0 +1,300 @@
+@font-face {
+  font-family: Kanit;
+  src: url("/fonts/kanit.woff2") format("woff2");
+  font-weight: 500 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lantern Sans";
+  src: url("/fonts/noto-thai.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC;
+}
+@font-face {
+  font-family: "Lantern Sans";
+  src: url("/fonts/noto-sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+:root {
+  --ink: #102d49;
+  --muted: #3d5570;
+  --paper: #f4faff;
+  --sky: #9beaff;
+  --azure: #4cb5e5;
+  --focus: #087dad;
+  --midnight: #102840;
+  --midnight-top: #294e70;
+  --brass: #cfab70;
+  --amber: #f5cd79;
+  --danger: #862c35;
+  --radius: 22px;
+  --space: 4px;
+  --glass-blur: 14px;
+  --shadow: 0 12px 36px #0b203b33;
+  --ease: cubic-bezier(0.19, 1, 0.22, 1);
+  --motion: 220ms;
+  --overlay: 240;
+  --type-body: "Lantern Sans", sans-serif;
+  --type-heading: Kanit, var(--type-body);
+  font-family: var(--type-body);
+}
+.glass,
+.slot-card,
+.in-world dialog:not(#opening-dialog) {
+  color: var(--ink);
+  background: linear-gradient(#ffffffed, #e6f4fdef);
+  border: 1px solid #fff;
+  border-radius: var(--radius);
+  box-shadow:
+    inset 0 0 0 3px #ffffff53,
+    var(--shadow);
+  backdrop-filter: blur(var(--glass-blur));
+}
+.midnight,
+.in-world dialog:not(#opening-dialog) {
+  color: var(--paper);
+  background: linear-gradient(#294866f7, #0d223bf5);
+  border-color: #cfab70b3;
+  box-shadow:
+    inset 0 0 0 2px #dbc59427,
+    var(--shadow);
+}
+.pill,
+.round,
+.text-button,
+.slot-card,
+.swatch,
+.tab-rail button {
+  font-family: var(--type-heading);
+  font-weight: 500;
+  transition:
+    background var(--motion) var(--ease),
+    scale var(--motion) var(--ease),
+    box-shadow var(--motion) var(--ease);
+}
+.pill,
+.round,
+.tab-rail button {
+  min-height: 48px;
+  border-radius: 999px;
+  padding: 8px 20px;
+  color: var(--ink);
+  border: 1px solid #fafdff;
+  box-shadow:
+    inset 0 0 0 2px #ffffff57,
+    0 4px 12px #123b5c27;
+  background: linear-gradient(#fafdff, #d5eaf9);
+}
+.round {
+  width: 48px;
+  height: 48px;
+  aspect-ratio: 1;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-size: 24px;
+}
+.round img {
+  width: 58%;
+  height: 58%;
+  object-fit: contain;
+}
+.pill.primary {
+  background: linear-gradient(#a2efff, var(--azure));
+  font-weight: 600;
+}
+.pill.purchase {
+  background: linear-gradient(#fff0ba, var(--amber));
+}
+.pill.danger {
+  background: linear-gradient(#fff4f1, #f4c6c2);
+  color: var(--danger);
+}
+.pill.midnight,
+.tab-rail button[aria-selected="true"] {
+  color: var(--paper);
+  background: linear-gradient(var(--midnight-top), var(--midnight));
+  border-color: var(--brass);
+}
+.pill:hover,
+.round:hover,
+.slot-card:hover,
+.swatch:hover,
+.tab-rail button:hover {
+  box-shadow:
+    inset 0 0 0 2px #ffffff8c,
+    0 0 16px #61c5f28a;
+}
+.pill:active,
+.round:active,
+.slot-card:active {
+  scale: 0.97;
+}
+.pill:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.text-button {
+  border: 0;
+  background: none;
+  padding: 4px;
+  color: #245683;
+  text-underline-offset: 4px;
+}
+.text-button:hover {
+  text-decoration: underline;
+}
+:where(.front-screen, #front-modal, .in-world) :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+:where(.front-screen, #front-modal) :is(input:not([type="checkbox"]), select) {
+  color: var(--ink);
+  background: linear-gradient(#e0edf6, #fbfdff);
+  border: 1px solid #9cb9cf;
+  box-shadow: inset 0 1px 4px #19385114;
+  border-radius: 14px;
+  min-height: 46px;
+  padding: 8px 14px;
+  font-family: var(--type-body);
+}
+:where(.front-screen, #front-modal) input[type="checkbox"] {
+  min-height: 18px;
+  width: 18px;
+  accent-color: var(--focus);
+}
+.slot-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  text-align: start;
+  min-height: 56px;
+}
+.slot-card[aria-pressed="true"] {
+  border-color: #329ccc;
+  box-shadow:
+    inset 4px 0 #329ccc,
+    var(--shadow);
+}
+.card-title,
+.modal-actions {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tab-rail {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.tab-rail button {
+  min-height: 42px;
+  padding: 4px 10px;
+  box-shadow: none;
+}
+.swatch-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-content: start;
+}
+.swatch {
+  display: grid;
+  place-items: center;
+  min-width: 50px;
+  min-height: 48px;
+  border: 1px solid #b0c9db;
+  border-radius: 14px;
+  background: linear-gradient(#f5fbff, #dceef9);
+  color: var(--ink);
+}
+.swatch[aria-pressed="true"] {
+  border: 2px solid var(--focus);
+  background: #ecfaff;
+}
+.swatch i {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #1234;
+  border-radius: 50%;
+  background: var(--sample);
+  box-shadow: inset 0 1px 3px #fff8;
+}
+.swatch img {
+  width: 54px;
+  height: 50px;
+  object-fit: contain;
+}
+.avatar-frame {
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 15px;
+  background: #a9c3d5;
+  border: 2px solid #fff;
+}
+.currency-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: #e8f5fc;
+  color: var(--ink);
+  padding: 4px 10px;
+}
+[data-rarity="uncommon"] {
+  --rarity: #4b9470;
+}
+[data-rarity="rare"] {
+  --rarity: #5087c5;
+}
+[data-rarity="epic"] {
+  --rarity: #ae83df;
+}
+[data-rarity="legendary"] {
+  --rarity: #f2bd63;
+}
+.item-card {
+  border: 1px solid var(--rarity, #9cabb7);
+  border-radius: 16px;
+  box-shadow: inset 0 0 12px var(--rarity, #9cabb7);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.front-screen, #front-modal, .in-world) * {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+
+:where(.front-screen, #front-modal) input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid #7197b3;
+  background: linear-gradient(#e3f1fc, #f9fdff);
+  border-radius: 5px;
+  padding: 0;
+}
+:where(.front-screen, #front-modal) input[type="checkbox"]:checked::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  transform: rotate(-45deg) translateY(-1px);
+  border: solid #276287;
+  border-width: 0 0 2px 2px;
+}
+:where(.front-screen, #front-modal) select {
+  appearance: none;
+  padding-right: 30px;
+  background:
+    linear-gradient(45deg, transparent 50%, #365b79 50%) right 15px center/5px
+      5px no-repeat,
+    linear-gradient(135deg, #365b79 50%, transparent 50%) right 10px center/5px
+      5px no-repeat,
+    linear-gradient(#e0edf6, #fbfdff);
+}

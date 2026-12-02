@@ -20,6 +20,7 @@ import type { accountAuth } from "./auth.js";
 const color = z.number().int().min(0).max(3);
 export const appearance = z.object({
   body: z.enum(["A", "B"]),
+  face: z.number().int().min(0).max(2).optional(),
   hairstyle: z.number().int().min(0).max(5),
   hair: color,
   skin: color,
@@ -52,6 +53,7 @@ const fields = {
 export function characterRoutes(
   db: PrismaClient,
   authenticate: ReturnType<typeof accountAuth>["authenticate"],
+  characterOnline?: (id: string) => boolean,
 ) {
   const router = Router();
   router.get("/", async (req, res) => {
@@ -95,6 +97,30 @@ export function characterRoutes(
       }
       throw error;
     }
+  });
+  router.post("/:id/delete", async (req, res) => {
+    const { account } = await authenticate(req.get("Authorization"));
+    const confirmation = creation.shape.name.safeParse(req.body?.name);
+    if (!confirmation.success) {
+      res.status(400).json({ error: "invalid_character" });
+      return;
+    }
+    if (characterOnline?.(req.params.id)) {
+      res.status(409).json({ error: "character_online" });
+      return;
+    }
+    const result = await db.character.deleteMany({
+      where: {
+        id: req.params.id,
+        accountId: account.id,
+        name: confirmation.data,
+      },
+    });
+    if (!result.count) {
+      res.status(404).json({ error: "character_not_found" });
+      return;
+    }
+    res.sendStatus(204);
   });
   router.use(
     (error: unknown, _req: Request, res: Response, next: NextFunction) => {

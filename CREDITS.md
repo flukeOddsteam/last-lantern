@@ -18,3 +18,9 @@ dedicated under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zer
 | [loot.ogg](public/audio/loot.ogg) | Item and oil pickups | CC0 1.0 |
 | [level-up.ogg](public/audio/level-up.ogg) | Level-up fanfare | CC0 1.0 |
 | [lantern.ogg](public/audio/lantern.ogg) | Lantern lighting and donations | CC0 1.0 |
+
+
+## Style v2 typography
+
+- `public/fonts/kanit.woff2` is a subset of Kanit Medium by the Kanit Project Authors. [SIL Open Font License 1.1](public/fonts/Kanit-OFL.txt)
+- `public/fonts/noto-sans.woff2` and `public/fonts/noto-thai.woff2` are subsets of Noto Sans Regular and Noto Sans Thai Regular. [SIL Open Font License 1.1](public/fonts/Noto-OFL.txt)

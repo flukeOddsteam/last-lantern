@@ -50,7 +50,14 @@ Owner approved Phase 0. PR #1 merged into main at `9ce3d45`.
 - Chapter 1 media · [Desktop opening](docs/screenshots/chapter-opening-1920.png) · [Phone opening](docs/screenshots/chapter-opening-phone.png) · [Garrick’s training](docs/screenshots/chapter-drills-1920-day.png) · [Whisperwood at night](docs/screenshots/chapter-field-1920-night.png) · [Lantern donation](docs/screenshots/chapter-donation-1920-night.png) · [Daily Quest Board](docs/screenshots/chapter-board-1920-night.png) · [Phone day](docs/screenshots/chapter-wake-phone-day.png) · [Phone night](docs/screenshots/chapter-wake-phone-night.png) · [Opening and tutorial GIF](docs/art/previews/chapter-one-opening-tutorial.gif)
 - Deferred systems · Skill trees, hitboxes authored per animation frame, additional combat move-sets, shared lantern oil burn and raids, and persistence for gathered supplies and the full set of travel unlocks remain follow-ups.
 
-## Style v2 · Awaiting owner approval
+## Style v2 · Approved direction and vertical slice
 
+- The owner approved the Style v2 direction and front-end mocks in PR #14.
 - Spec 11 style test · HD painted Lanternguard, Elder Solenne, and Gloam Wolf studies, four frame-by-frame GIFs, Hearthhold day and night plaza mockups, and a desktop and phone HUD with painted UI assets. [Review package](docs/art/style-v2/)
 - Spec 12 UI test · Painted Thai-first title, login, character select, all six base classes, creation and wardrobe mocks, plus landscape phone select and a frosted and midnight glass UI kit. [Front-end review package](docs/art/style-v2/#front-end-ui)
+
+
+- Vertical slice · The playable flow now uses the painted title, account, server, roster, six-class gallery, creation, loading and chapter opening screens. Guest and email login use the existing account service. Character creation supports the two implemented combat kits. Character deletion requires the owning account and a typed-name confirmation.
+- Engine art · Hearthhold and Whisperwood 1-1 use painted ground chunks, layered props, contact shadows, canopy fading and day/night light. The Last Lantern anchors the plaza. Lanternguard, Elder Solenne and Gloam Wolf use HD painted frame sequences, and 1-1 has a Gloam Wolf encounter alongside its existing spawns. Later maps load their existing art on entry.
+- Interface · Shared light and midnight glass controls use self-hosted Thai fonts. The desktop and touch HUDs retain live health, mana, stamina, target health, minimap, quests, chat, cooldowns and combat controls. [Desktop and phone captures, comparisons, and flow GIF](docs/screenshots/vertical-slice-v2/)
+- Verification · 36 server tests and 12 browser scenarios passed. The browser flow reaches the Gloam Wolf fight and checks typed-name deletion on desktop and touch. Production build, lint, typecheck, and sprite checks passed.

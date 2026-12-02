@@ -105,10 +105,15 @@ export const WHISPERWOOD = data.maps.map((map, index) => {
       ...open(point(7 + n * 3, middle + (n % 2 ? 5 : -5))),
       kind: map.gather[n % map.gather.length],
     })),
-    spawns: Array.from({ length: 8 }, (_, n) => ({
-      ...open(point(9 + (n * (columns - 16)) / 8, middle + (n % 2 ? 3 : -2))),
-      kind: map.monsters[n % map.monsters.length] as MonsterKind,
-    })),
+    spawns: [
+      ...Array.from({ length: 8 }, (_, n) => ({
+        ...open(point(9 + (n * (columns - 16)) / 8, middle + (n % 2 ? 3 : -2))),
+        kind: map.monsters[n % map.monsters.length] as MonsterKind,
+      })),
+      ...(index === 0
+        ? [{ ...open(point(17, middle - 1)), kind: "gloam-wolf" as const }]
+        : []),
+    ],
   };
 });
 

@@ -134,7 +134,7 @@ export function chapterUi(artRoot, text, send, audio) {
   const localize = (pair) => pair && text(...pair);
   function caption(index) {
     openingIndex = index;
-    $("opening-art").src = new URL(`chapter/opening-${index}.webp`, artRoot);
+    $("opening-art").src = new URL(`v2/opening-${index}.webp`, artRoot);
     $("opening-caption").textContent = localize(opening[index]);
     scene.dataset.frame = String(index);
   }

@@ -16,6 +16,7 @@ export function createApp(
     origin: string;
     moderators?: ReadonlySet<string>;
     authRateLimit?: number;
+    characterOnline?: (id: string) => boolean;
   },
 ) {
   const app = express();
@@ -42,7 +43,10 @@ export function createApp(
     options.authRateLimit,
   );
   app.use("/api/auth", auth.router);
-  app.use("/api/characters", characterRoutes(db, auth.authenticate));
+  app.use(
+    "/api/characters",
+    characterRoutes(db, auth.authenticate, options.characterOnline),
+  );
   app.use(
     "/api",
     optionsRoutes(db, auth.authenticate, options.moderators ?? new Set()),

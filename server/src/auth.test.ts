@@ -194,3 +194,50 @@ test("settings persist and admin requires a verified configured email", async ()
     (await api("admin/commands", { command: "/time nonsense" })).status,
   ).toBe(400);
 }, 15_000);
+
+test("character deletion requires the owning account and the exact confirmation name", async () => {
+  const owner = await (await call("guest", {})).json();
+  const stranger = await (await call("guest", {})).json();
+  const postCharacter = (path: string, token: string, data: object) =>
+    fetch(`${endpoint}/api/characters${path}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+  const creation = await postCharacter("", owner.accessToken, {
+    name: "ประกายแห่งรุ่งอรุณ",
+    race: "Dracari",
+    job: "Lanternguard",
+    appearance: {
+      body: "A",
+      hairstyle: 1,
+      face: 2,
+      hair: 0,
+      skin: 0,
+      eyes: 0,
+      outfit: 0,
+    },
+  });
+  expect(creation.status).toBe(201);
+  const { character } = await creation.json();
+  expect(character.appearance.face).toBe(2);
+  const path = `/${character.id}/delete`;
+  expect(
+    (await postCharacter(path, stranger.accessToken, { name: character.name }))
+      .status,
+  ).toBe(404);
+  expect(
+    (await postCharacter(path, owner.accessToken, { name: "Wrong name" }))
+      .status,
+  ).toBe(404);
+  expect(
+    (await postCharacter(path, owner.accessToken, { name: character.name }))
+      .status,
+  ).toBe(204);
+  expect(
+    await db.character.findUnique({ where: { id: character.id } }),
+  ).toBeNull();
+});

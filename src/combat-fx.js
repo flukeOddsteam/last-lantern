@@ -81,6 +81,31 @@ function geometry(event, progress) {
   ];
 }
 
+function paintedAmount(ctx, event, x, y) {
+  const heal = event.kind === "heal";
+  const crit = event.critical;
+  const label = `${heal ? "+" : ""}${event.amount}${crit ? "!" : ""}`;
+  const color = heal
+    ? "#a7ffab"
+    : event.kind === "burn"
+      ? "#edbaff"
+      : crit
+        ? "#ffd870"
+        : "#fff5d9";
+  ctx.save();
+  ctx.font = `600 ${crit ? 41 : 32}px Kanit, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.lineWidth = crit ? 6 : 4;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#252032";
+  ctx.shadowColor = "#222136";
+  ctx.shadowBlur = 5;
+  ctx.fillStyle = color;
+  ctx.strokeText(label, x, y);
+  ctx.fillText(label, x, y);
+  ctx.restore();
+}
+
 export function combatFxLayer(parent, scene) {
   const canvas = document.createElement("canvas");
   canvas.className = "combat-layer";
@@ -276,7 +301,7 @@ export function combatFxLayer(parent, scene) {
           (stage === "cast" ? 250 : stage === "impact" ? 360 : 460),
       });
     },
-    draw(camera, spriteFor) {
+    draw(camera, spriteFor, HD) {
       if (!events.length && !painted) return;
       if (canvas.width !== camera.width || canvas.height !== camera.height) {
         canvas.width = camera.width;
@@ -286,7 +311,7 @@ export function combatFxLayer(parent, scene) {
       ctx.resetTransform();
       if (painted) ctx.clearRect(0, 0, canvas.width, canvas.height);
       worldTransform(ctx, camera);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = HD;
       const x = (world) => world;
       const y = x;
       events = events.filter(
@@ -370,7 +395,8 @@ export function combatFxLayer(parent, scene) {
         const px = x(event.x),
           py = y(event.y) - progress * 54;
         ctx.globalAlpha = 1 - progress;
-        bitmapAmount(ctx, event, px, py);
+        const drawAmount = HD ? paintedAmount : bitmapAmount;
+        drawAmount(ctx, event, px, py);
         ctx.globalAlpha = 1;
       }
       for (const event of events)

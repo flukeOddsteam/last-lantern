@@ -73,6 +73,7 @@ export function progressionUi(artRoot, text, send) {
   let vendor;
   let lanternLevel = HEARTHHOLD.lanternLevel;
   let portrait;
+  let portraitCropped;
   let group = "all";
   let sort = "slot";
   let trade = "buy";
@@ -264,7 +265,8 @@ export function progressionUi(artRoot, text, send) {
     if (portrait) {
       const ctx = doll.getContext("2d");
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(portrait, 0, 0, 256, 256, 0, 0, 128, 128);
+      if (portraitCropped) ctx.drawImage(portrait, 0, 0, 128, 128);
+      else ctx.drawImage(portrait, 0, 0, 256, 256, 0, 0, 128, 128);
     }
     board.append(doll);
     const panel = element("section", "item-detail");
@@ -512,8 +514,9 @@ export function progressionUi(artRoot, text, send) {
     character(currentJob) {
       job = currentJob;
     },
-    portrait(source) {
+    portrait(source, cropped) {
       portrait = source;
+      portraitCropped = cropped;
     },
     update(progress) {
       data = progress;
