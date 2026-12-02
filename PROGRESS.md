@@ -49,3 +49,7 @@ Owner approved Phase 0. PR #1 merged into main at `9ce3d45`.
 - PR #12 follow-up · Gear changes preserve current HP and MP up to the new cap. Re-equipping cannot refill spent resources.
 - Chapter 1 media · [Desktop opening](docs/screenshots/chapter-opening-1920.png) · [Phone opening](docs/screenshots/chapter-opening-phone.png) · [Garrick’s training](docs/screenshots/chapter-drills-1920-day.png) · [Whisperwood at night](docs/screenshots/chapter-field-1920-night.png) · [Lantern donation](docs/screenshots/chapter-donation-1920-night.png) · [Daily Quest Board](docs/screenshots/chapter-board-1920-night.png) · [Phone day](docs/screenshots/chapter-wake-phone-day.png) · [Phone night](docs/screenshots/chapter-wake-phone-night.png) · [Opening and tutorial GIF](docs/art/previews/chapter-one-opening-tutorial.gif)
 - Deferred systems · Skill trees, hitboxes authored per animation frame, additional combat move-sets, shared lantern oil burn and raids, and persistence for gathered supplies and the full set of travel unlocks remain follow-ups.
+
+## Style v2 · Awaiting owner approval
+
+- Spec 11 style test · HD painted Lanternguard, Elder Solenne, and Gloam Wolf studies, four frame-by-frame GIFs, Hearthhold day and night plaza mockups, and a desktop and phone HUD with painted UI assets. [Review package](docs/art/style-v2/)
